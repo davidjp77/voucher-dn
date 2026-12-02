@@ -99,31 +99,36 @@
     <div class="fila" style="margin-top:8px"><button id="botonInstalar" class="boton" type="button">Instalar</button></div>
   </div>
   <p id="listaSinSenal" class="chico oculto">✔ Lista para usar sin señal</p>
+  <div id="avisoCodigo" class="aviso oculto" role="button" tabindex="0"></div>
 
-  <!-- primera vez: el nombre del cadete -->
+  <!-- primera vez: el nombre del cadete (y su código, si los vouchers se copian a la oficina) -->
   <section id="pantallaCadete" class="tarjeta">
     <label for="campoCadete">¿Cómo te llamás? (cadete)</label>
-    <input id="campoCadete" type="text" autocomplete="name" placeholder="Nombre y apellido">
+    <input id="campoCadete" type="text" autocomplete="name" maxlength="120" placeholder="Nombre y apellido">
+    <div id="filaCodigo" class="oculto">
+      <label for="campoCodigo">Tu código de cadete <span class="opcional">(te lo da la oficina)</span></label>
+      <input id="campoCodigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: K7P2-9QXA-M4RT">
+    </div>
     <button id="guardarCadete" class="grande" type="button">Guardar</button>
     <p class="chico">Se guarda en este teléfono y sale en cada voucher. Después te va a pedir la ubicación: tocá <b>Permitir</b>, así el voucher muestra dónde se entregó.</p>
   </section>
 
   <form id="formulario" class="tarjeta" autocomplete="off" novalidate>
     <label for="campoCliente">Cliente o empresa</label>
-    <input id="campoCliente" type="text" list="listaClientes" placeholder="Ej.: Estudio Pérez">
+    <input id="campoCliente" type="text" list="listaClientes" maxlength="300" placeholder="Ej.: Estudio Pérez">
     <datalist id="listaClientes"></datalist>
 
     <label for="campoDireccion">Dirección de entrega</label>
-    <input id="campoDireccion" type="text" placeholder="Calle, número, piso">
+    <input id="campoDireccion" type="text" maxlength="300" placeholder="Calle, número, piso">
 
     <label for="campoRecibe">Quién recibe (nombre y apellido)</label>
-    <input id="campoRecibe" type="text" placeholder="Ej.: María Gómez">
+    <input id="campoRecibe" type="text" maxlength="200" placeholder="Ej.: María Gómez">
 
     <label for="campoDni">DNI de quien recibe <span class="opcional">(si quiere darlo)</span></label>
-    <input id="campoDni" type="tel" inputmode="numeric" placeholder="Solo números">
+    <input id="campoDni" type="tel" inputmode="numeric" maxlength="20" placeholder="Solo números">
 
     <label for="campoObs">Observaciones <span class="opcional">(opcional)</span></label>
-    <textarea id="campoObs" placeholder="Ej.: dejado en portería, sobre cerrado"></textarea>
+    <textarea id="campoObs" maxlength="2000" placeholder="Ej.: dejado en portería, sobre cerrado"></textarea>
 
     <label>Fotos de la entrega <span class="opcional">(opcional, hasta 3)</span></label>
     <div class="fila">
@@ -150,6 +155,9 @@
       <button id="deshacerTrazo" class="boton" type="button">↩️ Deshacer trazo</button>
       <button id="borrarFirma" class="boton" type="button">Borrar firma</button>
     </div>
+    <p class="chico">Al firmar, quien recibe acepta que Mensajería DN guarde estos datos (nombre, DNI si lo da, firma, fotos y ubicación)
+      solo como comprobante de esta entrega, también en servidores fuera del país. Para pedir verlos, corregirlos o borrarlos:
+      mensajeriaenmotodn.com.ar</p>
 
     <button id="botonEnviar" class="grande" type="submit">📤 Generar y mandar por WhatsApp</button>
     <p class="chico">Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.</p>
@@ -158,8 +166,10 @@
 
   <section id="historial" class="tarjeta">
     <label>Últimos vouchers de este teléfono</label>
+    <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
+  <p class="chico" style="text-align:center">Voucher DN 1.2</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -225,24 +235,66 @@
   var esIphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
   var enModoApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+  // ------------------------------------------------------------ copia a la oficina: configuración
+  // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
+  var URL_OFICINA = '';
+  var CLAVE_CODIGO = 'vdn_codigo', VERSION_APP = '1.2';
+  // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
+  function limpiarCodigo(t) {
+    t = String(t || '').toUpperCase();
+    var m = /K=([A-Z0-9-]+)/.exec(t);
+    if (m) t = m[1];
+    t = t.replace(/[^A-Z0-9]/g, '');
+    return t.length === 12 ? t.slice(0, 4) + '-' + t.slice(4, 8) + '-' + t.slice(8) : t;
+  }
+  // El link de instalación de cada cadete trae su código después de un # (…/voucher-dn/#k=XXXX-XXXX-XXXX):
+  // se guarda en el teléfono y se borra de la barra de direcciones (también si el link se abre con la app ya abierta).
+  function leerCodigoDelLink() {
+    var m = /[#&]k=([A-Za-z0-9-]{8,64})/i.exec(location.hash || '');
+    if (!m) return false;
+    var cod = limpiarCodigo(m[1]);
+    if (!cod || !guardar(CLAVE_CODIGO, cod)) return false;
+    codigoMalo = false;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    return true;
+  }
+  leerCodigoDelLink();
+  window.addEventListener('hashchange', function () {
+    if (!leerCodigoDelLink()) return;
+    if ($('campoCodigo')) $('campoCodigo').value = leer(CLAVE_CODIGO, '');
+    mostrarAvisoCodigo(); subirCola();
+  });
+
   // ------------------------------------------------------------ cadete
   function mostrarCadete() {
     var n = leer(CLAVE_CADETE, '');
     $('cadeteNombre').textContent = n || 'sin nombre';
     $('pantallaCadete').style.display = n ? 'none' : 'block';
     $('formulario').style.display = n ? 'block' : 'none';
-    if (!n) { $('campoCadete').value = ''; setTimeout(function () { $('campoCadete').focus(); }, 50); }
+    $('filaCodigo').classList.toggle('oculto', !URL_OFICINA);
+    if (!n) {
+      $('campoCadete').value = ''; $('campoCodigo').value = leer(CLAVE_CODIGO, '');
+      setTimeout(function () { $('campoCadete').focus(); }, 50);
+    }
   }
   $('guardarCadete').addEventListener('click', function () {
     var n = $('campoCadete').value.trim();
     if (n.length < 2) { $('campoCadete').classList.add('falta'); aviso('Escribí tu nombre'); return; }
     $('campoCadete').classList.remove('falta');
-    guardar(CLAVE_CADETE, n); mostrarCadete(); ajustarFirma();
+    guardar(CLAVE_CADETE, n);
+    var cod = limpiarCodigo($('campoCodigo').value);
+    if (cod) {
+      if (cod !== leer(CLAVE_CODIGO, '')) guardar(CLAVE_CODIGO, cod);
+      codigoMalo = false; // aunque sea el mismo: por si la oficina lo volvió a activar
+    }
+    mostrarCadete(); ajustarFirma(); mostrarAvisoCodigo(); subirCola();
     if (!ubicacion && !buscandoUbicacion) buscarUbicacion(); // recién ahora pide permiso (la pantalla del nombre lo explica)
   });
   $('botonCadete').addEventListener('click', function () {
     var n = leer(CLAVE_CADETE, '');
     $('campoCadete').value = n;
+    $('campoCodigo').value = leer(CLAVE_CODIGO, '');
+    $('filaCodigo').classList.toggle('oculto', !URL_OFICINA);
     $('pantallaCadete').style.display = 'block';
     $('formulario').style.display = 'none';
     $('campoCadete').focus();
@@ -543,8 +595,11 @@
     return dosCifras(d.getDate()) + '/' + dosCifras(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' +
       dosCifras(d.getHours()) + ':' + dosCifras(d.getMinutes());
   }
+  // la primera letra (o número) de cada palabra del nombre: "Ángel D'Amico" → "ÁD"
+  var LETRAS = (function () { try { return new RegExp('[\\p{L}\\p{N}]+', 'gu'); } catch (e) { return /[A-Za-z0-9À-ɏ]+/g; } })();
   function iniciales(nombre) {
-    return (nombre || '').split(/\s+/).filter(Boolean).map(function (p) { return p[0]; }).join('').toUpperCase().slice(0, 3) || 'X';
+    var palabras = String(nombre || '').match(LETRAS) || [];
+    return palabras.map(function (p) { return Array.from(p)[0]; }).join('').toUpperCase().slice(0, 3) || 'X';
   }
   function numeroVoucher(d, cadete) {
     return 'DN-' + d.getFullYear() + dosCifras(d.getMonth() + 1) + dosCifras(d.getDate()) + '-' +
@@ -556,10 +611,10 @@
     palabras.forEach(function (p) {
       // una palabra que sola no entra (un link, remitos pegados): se parte
       while (p.length > 1 && c.measureText(p).width > anchoMax) {
-        var n = p.length - 1;
-        while (n > 1 && c.measureText(p.slice(0, n)).width > anchoMax) n--;
+        var lo = 1, hi = p.length - 1; // el pedazo más largo que entra (buscado por mitades: rápido aunque sea muy largo)
+        while (lo < hi) { var medio = (lo + hi + 1) >> 1; if (c.measureText(p.slice(0, medio)).width <= anchoMax) lo = medio; else hi = medio - 1; }
         if (actual) { renglones.push(actual); actual = ''; }
-        renglones.push(p.slice(0, n)); p = p.slice(n);
+        renglones.push(p.slice(0, lo)); p = p.slice(lo);
       }
       var prueba = actual ? actual + ' ' + p : p;
       if (c.measureText(prueba).width > anchoMax && actual) { renglones.push(actual); actual = p; }
@@ -692,20 +747,23 @@
   }
 
   // Manda la imagen por WhatsApp (en Android abre "Compartir" y se elige WhatsApp).
-  function compartir(datos) {
+  function compartir(datos, alSalirTarde) {
     var compartiendo = navigator.share(datos).then(function () { return 'compartido'; })
       .catch(function (e) { return e && e.name === 'AbortError' ? 'cancelado' : Promise.reject(e); });
-    // en algunos iPhone viejos (iOS 15), "Guardar imagen" deja "Compartir" colgado: a los 2 minutos se suelta
-    var tope = new Promise(function (ok) { setTimeout(function () { ok('cancelado'); }, 120000); });
+    // en algunos iPhone viejos (iOS 15), "Guardar imagen" deja "Compartir" colgado: a los 2 minutos se suelta.
+    // Si después igual sale (el cadete tardó en elegir el chat), se marca como enviado y va a la oficina.
+    var ganoElTope = false;
+    var tope = new Promise(function (ok) { setTimeout(function () { ganoElTope = true; ok('cancelado'); }, 120000); });
+    compartiendo.then(function (r) { if (ganoElTope && r === 'compartido' && alSalirTarde) alSalirTarde(); }, function () {});
     return Promise.race([compartiendo, tope]);
   }
   // Si armar la imagen tardó (teléfono lento, varias fotos), el teléfono pide un toque nuevo para abrir "Compartir".
-  function pedirOtroToque(datos) {
+  function pedirOtroToque(datos, alSalirTarde) {
     return new Promise(function (listo, mal) {
       var capa = $('capaMandar');
       capa.classList.remove('oculto');
       $('botonMandarAhora').focus();
-      $('botonMandarAhora').onclick = function () { capa.classList.add('oculto'); compartir(datos).then(listo, mal); };
+      $('botonMandarAhora').onclick = function () { capa.classList.add('oculto'); compartir(datos, alSalirTarde).then(listo, mal); };
       $('botonCancelarMandar').onclick = function () { capa.classList.add('oculto'); listo('cancelado'); };
     });
   }
@@ -714,13 +772,20 @@
     generando = true;
     return armarImagen(v).then(function (blob) {
       generando = false;
+      v._blob = blob; // la misma imagen va después a la oficina (no se guarda en la lista)
       var nombre = 'voucher-' + v.id + '.jpg', archivo = null;
       try { archivo = new File([blob], nombre, { type: 'image/jpeg' }); } catch (e) { archivo = null; }
       // en el iPhone, WhatsApp descarta la imagen si va con texto: ahí va solo la imagen (ya trae todos los datos)
       var datos = !archivo ? null : esIphone ? { files: [archivo] } : { files: [archivo], title: 'Voucher ' + v.id, text: textoResumen(v) };
+      // "Compartir" tardó más de 2 minutos pero salió: lo mismo que al salir bien
+      var alSalirTarde = function () {
+        marcarEnviado(v.id); encolarCopia(v);
+        if (v.carga && v.carga === idCarga) limpiarFormulario();
+        aviso(AVISO_COMPARTIDO, 6000);
+      };
       if (datos && navigator.canShare && navigator.canShare(datos)) {
-        return compartir(datos).catch(function (e) {
-          if (e && e.name === 'NotAllowedError') return pedirOtroToque(datos);
+        return compartir(datos, alSalirTarde).catch(function (e) {
+          if (e && e.name === 'NotAllowedError') return pedirOtroToque(datos, alSalirTarde);
           return Promise.reject(e);
         });
       }
@@ -738,6 +803,170 @@
       : 'No se pudo abrir WhatsApp. Quedó guardado abajo para reenviarlo.', 6000);
   }
   var AVISO_COMPARTIDO = 'Listo. Fijate en WhatsApp que haya salido (sin señal queda con el relojito y sale cuando vuelva).';
+
+  // ------------------------------------------------------------ copia a la oficina: la cola del teléfono
+  // Cada voucher que se pasa a WhatsApp se guarda también en una cola del teléfono (IndexedDB), con su imagen,
+  // y se sube solo a la oficina apenas hay señal. Sale de la cola recién cuando la oficina confirma que llegó.
+  // Nunca se carga dos veces: la oficina lo reconoce por su número.
+  var bdPromesa = null, bdAnduvo = false, recargarAlVolver = false, subiendo = false, codigoMalo = false, encolando = {};
+  function abrirBD() {
+    if (!bdPromesa) {
+      bdPromesa = new Promise(function (ok, mal) {
+        if (!window.indexedDB) { mal(new Error('sin IndexedDB')); return; }
+        var p;
+        try { p = indexedDB.open('voucher-dn', 1); } catch (e) { mal(e); return; }
+        p.onupgradeneeded = function () { p.result.createObjectStore('cola', { keyPath: 'id' }); };
+        p.onsuccess = function () {
+          var bd = p.result; bdAnduvo = true;
+          // en el iPhone, el sistema puede cortar la base con la app abierta: la próxima vez se abre de nuevo
+          bd.onclose = function () { bdPromesa = null; };
+          bd.onversionchange = function () { try { bd.close(); } catch (e) {} bdPromesa = null; };
+          ok(bd);
+        };
+        // si ya había andado y ahora no abre (iPhone viejo después del corte), se recarga la app al volver a ella
+        p.onerror = function () { if (bdAnduvo) recargarAlVolver = true; mal(p.error); };
+      });
+      bdPromesa.catch(function () { bdPromesa = null; });
+    }
+    return bdPromesa;
+  }
+  function usarCola(modo, accion) {
+    return abrirBD().then(function (bd) {
+      return new Promise(function (ok, mal) {
+        var tx, pedido;
+        try { tx = bd.transaction('cola', modo); pedido = accion(tx.objectStore('cola')); }
+        catch (e) { bdPromesa = null; mal(e); return; }
+        tx.oncomplete = function () { ok(pedido ? pedido.result : undefined); };
+        tx.onerror = function () { mal(tx.error); };
+        tx.onabort = function () { mal(tx.error); };
+      });
+    });
+  }
+  function datosParaLaOficina(v) {
+    return { id: v.id, fecha: v.fecha, fechaTexto: v.fechaTexto, generado: v.generado, generadoTexto: v.generadoTexto || '',
+      cliente: v.cliente, direccion: v.direccion, recibe: v.recibe, dni: v.dni || '', obs: v.obs || '', cadete: v.cadete,
+      lat: v.lat, lng: v.lng, precision: v.precision, app: VERSION_APP };
+  }
+  // Guarda la copia en la cola. Si ese voucher ya estaba en la cola, no lo pisa (la imagen original queda).
+  // Se guarda como texto (no como archivo): algunos iPhone fallan al guardar archivos en la cola.
+  // Si no se pudo guardar, el voucher queda marcado "falta" y subirCola lo vuelve a armar y lo encola solo.
+  function encolarCopia(v) {
+    if (!URL_OFICINA || !v._blob || v.copia === 'subido' || encolando[v.id]) return;
+    var id = v.id, datos = datosParaLaOficina(v);
+    encolando[id] = true;
+    blobATexto(v._blob).then(function (jpg) {
+      var item = { id: id, datos: datos, jpg: jpg, intentos: 0, proximo: 0, agregado: Date.now() };
+      return usarCola('readwrite', function (st) {
+        var r = st.count(id);
+        r.onsuccess = function () { if (!r.result) st.put(item); };
+        return r;
+      });
+    }).then(function () { marcarCopia(id, 'pendiente'); subirCola(); })
+      .catch(function () { /* queda "falta": se reintenta solo */ })
+      .then(function () { delete encolando[id]; });
+  }
+  // Vouchers compartidos cuya copia no se pudo guardar en la cola: se rearma la imagen y se encola (de a uno).
+  function recuperarFaltantes(enLaCola) {
+    if (generando) return;
+    var hay = {};
+    (enLaCola || []).forEach(function (x) { hay[x.id] = true; });
+    var faltan = leerVouchers().filter(function (x) { return x.enviado && x.copia === 'falta' && !hay[x.id] && !encolando[x.id]; });
+    if (!faltan.length) return;
+    var x = faltan[faltan.length - 1]; // el más viejo primero
+    encolando[x.id] = true;
+    armarImagen(x).then(function (b) { delete encolando[x.id]; x._blob = b; encolarCopia(x); },
+      function () { delete encolando[x.id]; });
+  }
+  function blobATexto(blob) {
+    return new Promise(function (ok, mal) {
+      var lector = new FileReader();
+      lector.onload = function () { var s = String(lector.result); ok(s.slice(s.indexOf(',') + 1)); };
+      lector.onerror = function () { mal(lector.error); };
+      lector.readAsDataURL(blob);
+    });
+  }
+  function reintentarMasTarde(item) {
+    item.intentos = (item.intentos || 0) + 1; // 30 s, 1, 2, 4, 8 y después cada 15 minutos
+    item.proximo = Date.now() + Math.min(15 * 60 * 1000, 30000 * Math.pow(2, Math.min(item.intentos - 1, 5)));
+    return usarCola('readwrite', function (st) { return st.put(item); }).catch(function () {});
+  }
+  // Devuelve true para seguir con el siguiente de la cola, false para parar (sin señal o código malo).
+  function subirUno(item, codigo) {
+    var texto = typeof item.jpg === 'string' ? Promise.resolve(item.jpg) : blobATexto(item.jpg);
+    return texto.then(function (jpg) {
+      var corte = window.AbortController ? new AbortController() : null;
+      var reloj = setTimeout(function () { if (corte) corte.abort(); }, 90000);
+      // como texto simple (sin encabezados propios): así el navegador lo manda directo a Google
+      return fetch(URL_OFICINA, { method: 'POST', body: JSON.stringify({ k: codigo, v: item.datos, jpg: jpg }), signal: corte ? corte.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (resp) {
+          clearTimeout(reloj);
+          if (resp && resp.ok && resp.id === item.id) {
+            return usarCola('readwrite', function (st) { return st.delete(item.id); })
+              .then(function () { marcarCopia(item.id, 'subido'); return true; });
+          }
+          if (resp && resp.err === 'codigo') { // solo si es el código que sigue guardado (no uno viejo que se cambió recién)
+            if (codigo === leer(CLAVE_CODIGO, '')) codigoMalo = true;
+            return false;
+          }
+          if (resp && resp.err === 'datos') { // la oficina no lo acepta así: no se insiste
+            return usarCola('readwrite', function (st) { return st.delete(item.id); })
+              .then(function () { marcarCopia(item.id, 'rechazado'); return true; });
+          }
+          // la oficina contestó con un problema suyo: se posterga y se corta la ronda (no se sube toda la cola de nuevo)
+          return reintentarMasTarde(item).then(function () { return false; });
+        }, function () {
+          clearTimeout(reloj);
+          return reintentarMasTarde(item).then(function () { return false; });
+        });
+    }, function () { return reintentarMasTarde(item).then(function () { return true; }); });
+  }
+  var otraRonda = false;
+  function subirCola() {
+    if (!URL_OFICINA) return;
+    if (subiendo) { otraRonda = true; return; } // se pidió durante una ronda: apenas termina, sale otra
+    var codigo = leer(CLAVE_CODIGO, '');
+    if (navigator.onLine === false || !codigo || codigoMalo) { contarPendientes(); return; }
+    subiendo = true; otraRonda = false;
+    usarCola('readonly', function (st) { return st.getAll(); }).then(function (items) {
+      recuperarFaltantes(items);
+      var ahora = Date.now();
+      items = (items || []).filter(function (x) { return (x.proximo || 0) <= ahora; })
+        .sort(function (a, b) { return (a.agregado || 0) - (b.agregado || 0); });
+      return items.reduce(function (p, item) {
+        return p.then(function (seguir) { return seguir === false ? false : subirUno(item, codigo); });
+      }, Promise.resolve(true));
+    }).catch(function () {}).then(function () {
+      subiendo = false; contarPendientes();
+      if (otraRonda) { otraRonda = false; setTimeout(subirCola, 0); }
+    });
+  }
+  function contarPendientes() {
+    if (!URL_OFICINA) return;
+    mostrarAvisoCodigo();
+    usarCola('readonly', function (st) { return st.getAllKeys(); }).then(function (claves) {
+      var hay = {};
+      (claves || []).forEach(function (k) { hay[k] = true; });
+      var n = (claves || []).length + leerVouchers().filter(function (x) { return x.copia === 'falta' && !hay[x.id]; }).length;
+      var e = $('estadoOficina');
+      e.textContent = n ? '⏳ ' + n + (n === 1 ? ' voucher falta llegar' : ' vouchers faltan llegar') + ' a la oficina: se mandan solos cuando hay señal.' : '';
+      e.classList.toggle('oculto', !n);
+    }).catch(function () {});
+  }
+  function marcarCopia(id, estado) {
+    var lista = leerVouchers(), cambio = false;
+    lista.forEach(function (x) { if (x.id === id && x.copia !== estado) { x.copia = estado; cambio = true; } });
+    if (cambio) { guardarVouchers(lista); mostrarHistorial(); }
+  }
+  function mostrarAvisoCodigo() {
+    var a = $('avisoCodigo');
+    if (!URL_OFICINA || !leer(CLAVE_CADETE, '')) { a.classList.add('oculto'); return; }
+    if (!leer(CLAVE_CODIGO, '')) a.textContent = '🔑 Falta tu código de cadete: sin él, los vouchers no llegan a la oficina. Tocá acá para ponerlo.';
+    else if (codigoMalo) a.textContent = '🔑 Tu código de cadete no anda (o te dieron de baja). Pedile uno nuevo a la oficina y tocá acá para cambiarlo.';
+    else { a.classList.add('oculto'); return; }
+    a.classList.remove('oculto');
+  }
+  $('avisoCodigo').addEventListener('click', function () { $('botonCadete').click(); });
 
   // ------------------------------------------------------------ generar y mandar
   function marcarFalta(el, falta) { el.classList.toggle('falta', !!falta); }
@@ -780,6 +1009,7 @@
       if (r === 'compartido' || r === 'descargado') {
         marcarEnviado(v.id);
         limpiarFormulario();
+        encolarCopia(v);
         aviso(r === 'compartido' ? AVISO_COMPARTIDO : 'Se bajó la imagen: adjuntala en WhatsApp.', 6000);
       } else {
         aviso('No se mandó. Quedó guardado abajo para reenviarlo. Para hacer otro, tocá "Empezar otro voucher".', 6000);
@@ -802,7 +1032,11 @@
 
   function marcarEnviado(id) {
     var lista = leerVouchers();
-    lista.forEach(function (x) { if (x.id === id) x.enviado = true; });
+    lista.forEach(function (x) {
+      if (x.id !== id) return;
+      x.enviado = true;
+      if (URL_OFICINA && !x.copia) x.copia = 'falta'; // queda la marca hasta que la copia esté en la cola
+    });
     guardarVouchers(lista); mostrarHistorial();
   }
 
@@ -818,8 +1052,10 @@
       var titulo = document.createElement('b'); titulo.textContent = v.cliente;
       datos.appendChild(titulo);
       datos.appendChild(document.createElement('br'));
+      var oficina = !URL_OFICINA || !v.copia ? '' : v.copia === 'subido' ? ' · ☁ en la oficina'
+        : v.copia === 'rechazado' ? ' · ⚠ la oficina no lo aceptó' : ' · falta llegar a la oficina';
       datos.appendChild(document.createTextNode(v.fechaTexto + ' · recibió ' + v.recibe +
-        (v.enviado ? ' · ✔ compartido' : ' · ⏳ sin enviar') + (v.sinFotos ? ' · sin fotos guardadas' : '')));
+        (v.enviado ? ' · ✔ compartido' : ' · ⏳ sin enviar') + oficina + (v.sinFotos ? ' · sin fotos guardadas' : '')));
       var reenviar = document.createElement('button'); reenviar.type = 'button'; reenviar.className = 'boton'; reenviar.textContent = 'Reenviar';
       reenviar.addEventListener('click', function () {
         if (reenviar.disabled || generando) return;
@@ -827,6 +1063,7 @@
         mandar(v).then(function (r) {
           if (r === 'compartido' || r === 'descargado') {
             marcarEnviado(v.id);
+            encolarCopia(v);
             if (v.carga && v.carga === idCarga) limpiarFormulario(); // era la misma entrega que estaba cargada arriba
             aviso(r === 'compartido' ? AVISO_COMPARTIDO : 'Se bajó la imagen: adjuntala en WhatsApp.', 6000);
           }
@@ -847,6 +1084,19 @@
   setInterval(function () { if (document.visibilityState === 'visible') { refrescarUbicacion(); mostrarUbicacion(); } }, UBICACION_REFRESCAR_MS);
   setTimeout(ajustarFirma, 0);
   mostrarOtro();
+  // la cola de la oficina: al abrir, al volver la señal, al volver a la app y cada minuto mientras está en pantalla
+  if (URL_OFICINA) {
+    mostrarAvisoCodigo();
+    setTimeout(subirCola, 1500);
+    window.addEventListener('online', subirCola);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      // la base del teléfono quedó cortada (iPhone viejo): se recarga la app, si no hay nada a medio cargar
+      if (recargarAlVolver && !hayAlgoCargado() && !generando && $('capaMandar').classList.contains('oculto')) { location.reload(); return; }
+      subirCola();
+    });
+    setInterval(function () { if (document.visibilityState === 'visible') subirCola(); }, 60000);
+  }
   // que Chrome no borre los datos de la app si el teléfono se llena
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator) {
@@ -861,7 +1111,9 @@
   window.__voucherDN = { armarImagen: armarImagen, textoResumen: textoResumen,
     trazos: function () { return trazos; }, fotos: function () { return fotos; },
     estado: function () { return { idCarga: idCarga, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma,
-      fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma() }; } };
+      fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, subiendo: subiendo }; },
+    subirCola: subirCola,
+    cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
 </script>
 </body>
