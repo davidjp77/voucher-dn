@@ -202,7 +202,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.5</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.6</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -275,7 +275,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.5';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.6';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -505,9 +505,14 @@
     pedidoInstalar.userChoice.then(function () { pedidoInstalar = null; $('avisoInstalar').classList.add('oculto'); });
   });
   if (esIphone && !enModoApp) {
-    // en el iPhone, la app del ícono no comparte nada con Safari: hay que abrirla una vez desde el ícono, con señal
-    $('avisoInstalar').innerHTML = '📲 Para instalarla en el iPhone: tocá <b>Compartir</b> (el cuadrado con la flecha) y después <b>Agregar a inicio</b>. ' +
-      'Después <b>abrila una vez desde el ícono, con señal</b>, y poné tu nombre ahí. Lo que hagas acá en Safari no pasa a la app.';
+    // en el iPhone, la app del ícono no comparte nada con Safari: hay que abrirla una vez desde el ícono, con señal.
+    // Los pasos siguen el manual de Apple: Safari puede esconder Compartir (iOS 26: en los tres puntos; iOS 27: en el
+    // "Menú de página", las tres rayitas). Son los mismos que el instructivo de los cadetes (INSTRUCTIVO-CADETE.txt).
+    $('avisoInstalar').innerHTML = '📲 Para instalarla en el iPhone:<br>' +
+      '1. Tocá <b>Compartir</b> (el cuadrado con la flecha). Si no lo ves, tocá los tres puntos (⋯) o las tres rayitas (☰), al lado de la dirección, y ahí <b>Compartir</b>.<br>' +
+      '2. Más abajo en la lista, tocá <b>Agregar a Inicio</b> → <b>Agregar</b> (si aparece <b>Abrir como app web</b>, dejalo prendido).<br>' +
+      '3. <b>Abrila una vez desde el ícono, con señal</b>: poné tu nombre y, en <b>Tu código de cadete</b>, pegá el link que te mandaron.<br>' +
+      'Lo que hagas acá en Safari no pasa a la app.';
     $('avisoInstalar').classList.remove('oculto');
   }
 
