@@ -15,7 +15,9 @@
   Voucher DN: comprobante de entrega firmado, para los cadetes de Mensajería DN.
   Lo hizo Claude Code el 02/12/2026 para Mensajería DN.
   - Anda sin señal: todo se hace en el teléfono; WhatsApp lo manda cuando vuelve la señal.
-  - No sube nada a ningún lado: el voucher queda en el teléfono y sale solo por WhatsApp.
+  - WhatsApp: el cadete elige a quién mandar la imagen, o va directo al chat de la oficina (el número lo pone la oficina
+    en su planilla, hoja "Ajustes"; directo va el texto, porque WhatsApp no deja elegir el contacto cuando va una imagen).
+  - Copia a la oficina: con el código del cadete, cada voucher (con su imagen) se sube solo a la planilla de Mensajería DN.
   - Se instala desde el link ("Agregar a la pantalla de inicio"), sin tienda de aplicaciones.
 -->
 <style>
@@ -87,6 +89,12 @@
   .capa .tarjeta { width: 100%; max-width: 420px; margin: 0; }
   .capa p { margin: 0 0 6px; }
   #pantallaCadete { display: none; }
+  a.grande { display: block; text-align: center; text-decoration: none; }
+  .opcion { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 10px 0 0; }
+  .opcion input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--marca); }
+  #campoWA { margin-top: 8px; }
+  .enlace { border: 0; background: none; color: var(--marca); font-size: inherit; padding: 0; text-decoration: underline; }
+  #historial .item div.botones { flex: none; display: flex; flex-direction: column; gap: 6px; }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -119,8 +127,22 @@
       <label for="campoCodigo">Tu código de cadete <span class="opcional">(te lo da la oficina)</span></label>
       <input id="campoCodigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: K7P2-9QXA-M4RT">
     </div>
+    <!-- a quién se mandan los vouchers (no sale la primera vez: ahí todavía no se sabe el WhatsApp de la oficina) -->
+    <div id="filaWhatsApp" class="oculto">
+      <label>¿A quién mandás los vouchers por WhatsApp?</label>
+      <label id="opcionOficina" class="opcion oculto"><input type="radio" name="destinoWA" value="oficina">
+        <span>Directo a <b id="nombreOficina">la oficina</b> <span id="numeroOficina" class="chico"></span></span></label>
+      <label class="opcion"><input type="radio" name="destinoWA" value="otro"><span>Directo a otro número</span></label>
+      <input id="campoWA" class="oculto" type="tel" inputmode="tel" autocomplete="off" maxlength="25" placeholder="Ej.: 11 2345-6789 (sin el 0 ni el 15)">
+      <label class="opcion"><input type="radio" name="destinoWA" value="elegir"><span>Elegir a quién cada vez (como antes)</span></label>
+      <p class="chico">Directo: se abre ese chat con los datos del voucher y solo tocás Enviar. Si en vez del chat aparece una
+        página de WhatsApp, tocá ahí el botón verde. Va el texto; la imagen con la firma y las fotos llega sola a la oficina.
+        Para mandar la imagen por WhatsApp, elegí «Elegir a quién cada vez» o tocá «Imagen» en «Últimos vouchers».</p>
+      <button id="probarWA" class="boton oculto" type="button">Probar: abrir ese chat</button>
+    </div>
     <button id="guardarCadete" class="grande" type="button">Guardar</button>
     <p class="chico">Se guarda en este teléfono y sale en cada voucher. Después te va a pedir la ubicación: tocá <b>Permitir</b>, así el voucher muestra dónde se entregó.</p>
+    <p class="chico">La app también le avisa a la oficina cuándo la usás, qué versión tenés, si la instalaste, si tu teléfono es Android o iPhone y cuántos vouchers te faltan mandar (ese aviso no lleva tu ubicación ni datos de las entregas).</p>
   </section>
 
   <form id="formulario" class="tarjeta" autocomplete="off" novalidate>
@@ -170,7 +192,8 @@
       mensajeriaenmotodn.com.ar</p>
 
     <button id="botonEnviar" class="grande" type="submit">📤 Generar y mandar por WhatsApp</button>
-    <p class="chico">Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.</p>
+    <p class="chico"><span id="explicaEnviar">Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.</span>
+      <button id="cambiarDestino" class="enlace" type="button">Cambiar a quién</button></p>
     <button id="botonOtro" class="boton oculto" type="button" style="width:100%">🆕 Empezar otro voucher</button>
   </form>
 
@@ -179,15 +202,16 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.4</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.5</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
 <div id="capaMandar" class="capa oculto" role="dialog" aria-modal="true" aria-labelledby="capaTitulo">
   <div class="tarjeta">
     <p id="capaTitulo"><b>El voucher está listo.</b></p>
-    <p class="chico">Tocá el botón para elegir WhatsApp y a quién mandarlo.</p>
+    <p id="capaTexto" class="chico">Tocá el botón para elegir WhatsApp y a quién mandarlo.</p>
     <button id="botonMandarAhora" class="grande" type="button">📤 Mandar por WhatsApp</button>
+    <a id="enlaceChat" class="grande oculto" href="#" target="_blank" rel="noopener">💬 Abrir el chat</a>
     <button id="botonCancelarMandar" class="boton" type="button" style="width:100%;margin-top:10px">Ahora no</button>
   </div>
 </div>
@@ -214,14 +238,17 @@
   function fotosDe(v) { return v.fotos && v.fotos.length ? v.fotos : (v.foto ? [v.foto] : []); }
   function copia(v) { var c = {}; for (var k in v) c[k] = v[k]; return c; }
   function sacarFotos(v) { if (fotosDe(v).length) { v.fotos = []; v.foto = null; v.sinFotos = true; } }
-  // Para no llenar el teléfono: los vouchers ya compartidos guardan las fotos solo si están entre los 3 últimos,
+  // Para no llenar el teléfono: los vouchers que ya salieron guardan las fotos solo si están entre los 3 últimos,
   // y se guardan los últimos 30. Los que no salieron quedan enteros y no se borran (salvo que el teléfono se quede sin lugar).
   // Se guardan copias: el voucher que se está mandando no se toca.
+  // "Ya salió": compartido y con la imagen para la oficina ya en la cola. Uno que fue directo al chat (solo el texto)
+  // queda entero hasta que se arma esa imagen: si no, la oficina la recibiría sin las fotos.
+  function yaSalio(v) { return v.enviado && v.copia !== 'falta'; }
   function guardarVouchers(lista) {
-    lista = lista.filter(function (v, i) { return i < MAX_VOUCHERS || (!v.enviado && i < MAX_TOTAL); }).map(copia);
-    lista.forEach(function (v, i) { if (i >= MAX_CON_FOTOS && v.enviado) sacarFotos(v); });
+    lista = lista.filter(function (v, i) { return i < MAX_VOUCHERS || (!yaSalio(v) && i < MAX_TOTAL); }).map(copia);
+    lista.forEach(function (v, i) { if (i >= MAX_CON_FOTOS && yaSalio(v)) sacarFotos(v); });
     if (guardar(CLAVE_VOUCHERS, lista)) return true;
-    lista.forEach(function (v) { if (v.enviado) sacarFotos(v); });
+    lista.forEach(function (v) { if (yaSalio(v)) sacarFotos(v); });
     if (guardar(CLAVE_VOUCHERS, lista)) return true;
     lista.forEach(function (v, i) { if (i >= 1) sacarFotos(v); });
     if (guardar(CLAVE_VOUCHERS, lista)) return true;
@@ -248,7 +275,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', VERSION_APP = '1.4';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.5';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -264,7 +291,7 @@
     if (!m) return false;
     var cod = limpiarCodigo(m[1]);
     if (!cod || !guardar(CLAVE_CODIGO, cod)) return false;
-    codigoMalo = false;
+    olvidarCodigoMalo();
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     return true;
   }
@@ -272,7 +299,7 @@
   window.addEventListener('hashchange', function () {
     if (!leerCodigoDelLink()) return;
     if ($('campoCodigo')) $('campoCodigo').value = leer(CLAVE_CODIGO, '');
-    mostrarAvisoCodigo(); subirCola();
+    mostrarAvisoCodigo(); mostrarDestino(); subirCola(); avisarALaOficina(true);
   });
 
   // ------------------------------------------------------------ cadete
@@ -284,6 +311,7 @@
     $('filaCodigo').classList.toggle('oculto', !URL_OFICINA);
     if (!n) {
       $('campoCadete').value = ''; $('campoCodigo').value = leer(CLAVE_CODIGO, '');
+      $('filaWhatsApp').classList.add('oculto'); tocoWA = false; // la primera vez, solo el nombre y el código
       setTimeout(function () { $('campoCadete').focus(); }, 50);
     }
   }
@@ -291,24 +319,157 @@
     var n = $('campoCadete').value.trim();
     if (n.length < 2) { $('campoCadete').classList.add('falta'); aviso('Escribí tu nombre'); return; }
     $('campoCadete').classList.remove('falta');
+    if (!guardarOpcionWA()) return; // el número escrito no se entiende: no se guarda nada hasta que lo corrija
     guardar(CLAVE_CADETE, n);
     var cod = limpiarCodigo($('campoCodigo').value);
     if (cod) {
       if (cod !== leer(CLAVE_CODIGO, '')) guardar(CLAVE_CODIGO, cod);
-      codigoMalo = false; // aunque sea el mismo: por si la oficina lo volvió a activar
+      olvidarCodigoMalo(); // aunque sea el mismo: por si la oficina lo volvió a activar
     }
-    mostrarCadete(); ajustarFirma(); mostrarAvisoCodigo(); subirCola();
+    mostrarCadete(); mostrarDestino(); ajustarFirma(); mostrarAvisoCodigo(); subirCola(); avisarALaOficina(true);
     if (!ubicacion && !buscandoUbicacion) buscarUbicacion(); // recién ahora pide permiso (la pantalla del nombre lo explica)
   });
-  $('botonCadete').addEventListener('click', function () {
-    var n = leer(CLAVE_CADETE, '');
-    $('campoCadete').value = n;
+  // La pantalla del cadete con lo que ya tiene puesto: su nombre, su código y a quién manda los vouchers.
+  function abrirPantallaCadete(enfocarNombre) {
+    $('campoCadete').value = leer(CLAVE_CADETE, '');
+    $('campoCadete').classList.remove('falta');
     $('campoCodigo').value = leer(CLAVE_CODIGO, '');
     $('filaCodigo').classList.toggle('oculto', !URL_OFICINA);
+    $('filaWhatsApp').classList.remove('oculto'); pintarOpcionesWA();
     $('pantallaCadete').style.display = 'block';
     $('formulario').style.display = 'none';
-    $('campoCadete').focus();
+    if (enfocarNombre) $('campoCadete').focus();
+    else { window.scrollTo(0, 0); $('filaWhatsApp').scrollIntoView({ block: 'center' }); }
+  }
+  $('botonCadete').addEventListener('click', function () { abrirPantallaCadete(true); });
+  $('cambiarDestino').addEventListener('click', function () { abrirPantallaCadete(false); });
+
+  // ------------------------------------------------------------ a quién se manda por WhatsApp
+  // "Directo": se abre el chat de un número fijo con los datos del voucher y el cadete solo toca Enviar. Va el texto:
+  // WhatsApp no deja que una página elija el contacto cuando va una imagen (la imagen llega igual a la oficina, con la copia).
+  // El número de la oficina lo pone la oficina en la hoja "Ajustes" de su planilla y llega con el aviso; si lo cambian,
+  // los teléfonos toman el nuevo solos. El cadete puede poner otro número, o volver a elegir a quién cada vez (como antes).
+  // Si nunca eligió nada: el de la oficina, si hay; si no, elige cada vez.
+  var CLAVE_WA = 'vdn_wa', CLAVE_WA_OFICINA = 'vdn_wa_oficina', tocoWA = false;
+  // El número como lo usa WhatsApp: 549 + característica + número (13 cifras), igual que en el programa de la oficina.
+  // Acepta "11 2345-6789", "011 2345 6789", "+54 9 11 2345-6789" o "5491123456789". Con el 15, o si no se entiende: ''.
+  function numeroWhatsApp(texto) {
+    var d = String(texto == null ? '' : texto).replace(/\D/g, '');
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.length === 13 && d.indexOf('549') === 0) d = d.slice(3);
+    else if (d.length === 12 && d.indexOf('54') === 0) d = d.slice(2);
+    else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+    return /^(11\d{8}|[23]\d{9})$/.test(d) ? '549' + d : '';
+  }
+  // 5491123456789 → "11 2345-6789" (los del interior van sin espacios: la característica tiene 3 o 4 cifras)
+  function numeroParaVer(n) {
+    var d = String(n).slice(3);
+    return d.indexOf('11') === 0 ? '11 ' + d.slice(2, 6) + '-' + d.slice(6) : d;
+  }
+  function waOficina() {
+    var o = leer(CLAVE_WA_OFICINA, null);
+    return o && typeof o === 'object' && /^549\d{10}$/.test(o.numero) ? o : null;
+  }
+  // A dónde va el voucher: { numero, aQuien: "a Rafa", deQuien: "de Rafa" }, o null si se elige a quién cada vez.
+  function destinoWA() {
+    var p = leer(CLAVE_WA, null) || {};
+    if (p.modo === 'elegir') return null;
+    if (p.modo === 'otro') {
+      var n = numeroWhatsApp(p.numero);
+      return n ? { numero: n, aQuien: 'al ' + numeroParaVer(n), deQuien: 'del ' + numeroParaVer(n) } : null;
+    }
+    var o = waOficina();
+    return o ? { numero: o.numero, aQuien: o.nombre ? 'a ' + o.nombre : 'a la oficina', deQuien: o.nombre ? 'de ' + o.nombre : 'de la oficina' } : null;
+  }
+  function etiquetaEnviar() {
+    var d = destinoWA();
+    return d ? '📤 Mandar ' + d.aQuien + ' por WhatsApp' : '📤 Generar y mandar por WhatsApp';
+  }
+  // El botón grande, la explicación de abajo y los botones de "Últimos vouchers", según a quién se manda.
+  function mostrarDestino() {
+    var d = destinoWA(), boton = $('botonEnviar');
+    if (!boton.disabled) boton.textContent = etiquetaEnviar();
+    $('explicaEnviar').textContent = d
+      ? 'Se abre el chat ' + d.deQuien + ' en WhatsApp con los datos del voucher: solo tocás Enviar ➤' +
+        ' (si aparece una página de WhatsApp, tocá ahí el botón verde).' +
+        (URL_OFICINA && leer(CLAVE_CODIGO, '') ? ' La imagen con la firma y las fotos llega sola a la oficina.' : '')
+      : 'Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.';
+    mostrarHistorial();
+  }
+  // Lo que contesta la oficina en cada aviso: { numero, nombre } (el de la hoja "Ajustes") o null (sin número fijo).
+  function guardarWAOficina(wa) {
+    var antes = JSON.stringify(waOficina());
+    if (wa && typeof wa === 'object' && /^549\d{10}$/.test(String(wa.numero))) {
+      guardar(CLAVE_WA_OFICINA, { numero: String(wa.numero), nombre: String(wa.nombre || '').trim().slice(0, 30) });
+    } else borrar(CLAVE_WA_OFICINA);
+    if (JSON.stringify(waOficina()) === antes) return;
+    mostrarDestino();
+    // si justo está abierta la pantalla del cadete y no tocó nada, que muestre las opciones nuevas
+    if ($('pantallaCadete').style.display === 'block' && !$('filaWhatsApp').classList.contains('oculto') && !tocoWA) pintarOpcionesWA();
+  }
+  // Las opciones de la pantalla del cadete, como están ahora.
+  function pintarOpcionesWA() {
+    var p = leer(CLAVE_WA, null) || {}, o = waOficina();
+    $('opcionOficina').classList.toggle('oculto', !o);
+    if (o) { $('nombreOficina').textContent = o.nombre || 'la oficina'; $('numeroOficina').textContent = '(' + numeroParaVer(o.numero) + ')'; }
+    marcarOpcionWA(p.modo === 'otro' || p.modo === 'elegir' ? p.modo : o ? 'oficina' : 'elegir');
+    $('campoWA').value = p.modo === 'otro' && numeroWhatsApp(p.numero) ? numeroParaVer(numeroWhatsApp(p.numero)) : '';
+    $('campoWA').classList.remove('falta');
+    tocoWA = false;
+  }
+  function opcionWA() {
+    var r = document.querySelector('input[name="destinoWA"]:checked');
+    return r ? r.value : 'elegir';
+  }
+  function marcarOpcionWA(modo) {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="destinoWA"]'), function (r) { r.checked = r.value === modo; });
+    $('campoWA').classList.toggle('oculto', modo !== 'otro');
+    $('probarWA').classList.toggle('oculto', modo === 'elegir');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="destinoWA"]'), function (r) {
+    var alTocar = function () {
+      tocoWA = true; marcarOpcionWA(opcionWA());
+      if (opcionWA() === 'otro' && !$('campoWA').value) $('campoWA').focus();
+    };
+    r.addEventListener('click', alTocar); // "click" salta aunque se toque la opción que ya estaba marcada
+    r.addEventListener('change', alTocar);
   });
+  $('campoWA').addEventListener('input', function () { tocoWA = true; $('campoWA').classList.remove('falta'); });
+  function numeroNoSeEntiende() {
+    $('campoWA').classList.add('falta'); $('campoWA').focus();
+    aviso('Ese número no se entiende: escribilo con la característica, sin el 0 ni el 15 (por ejemplo 11 2345-6789).', 6000);
+  }
+  // Guarda lo que eligió en la pantalla del cadete (solo si tocó algo: si no, sigue lo de antes). false: el número no se entiende.
+  function guardarOpcionWA() {
+    if ($('filaWhatsApp').classList.contains('oculto') || !tocoWA) return true;
+    var modo = opcionWA();
+    if (modo === 'otro') {
+      var n = numeroWhatsApp($('campoWA').value);
+      if (!n) { numeroNoSeEntiende(); return false; }
+      guardar(CLAVE_WA, { modo: 'otro', numero: n });
+    } else if (modo === 'elegir') guardar(CLAVE_WA, { modo: 'elegir' });
+    else borrar(CLAVE_WA); // el de la oficina: si la oficina lo cambia, sigue al nuevo
+    tocoWA = false;
+    return true;
+  }
+  // "Probar": abre el chat elegido con un mensaje de prueba (para ver que es el número correcto).
+  $('probarWA').addEventListener('click', function () {
+    var modo = opcionWA(), o = waOficina();
+    var n = modo === 'otro' ? numeroWhatsApp($('campoWA').value) : modo === 'oficina' && o ? o.numero : '';
+    if (!n) { if (modo === 'otro') numeroNoSeEntiende(); return; }
+    if (!abrirChat(urlChat(n, 'Prueba de Voucher DN: a este WhatsApp van a llegar los vouchers.'))) aviso('No se pudo abrir WhatsApp.');
+  });
+  function urlChat(numero, texto) {
+    return 'https://api.whatsapp.com/send?phone=' + numero + '&text=' + encodeURIComponent(texto);
+  }
+  // Abre WhatsApp en ese chat. Tiene que ser dentro del toque (después el teléfono no lo deja): false si no se abrió.
+  function abrirChat(url) {
+    var w = null;
+    try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+    if (!w) return false;
+    try { w.opener = null; } catch (e) {}
+    return true;
+  }
 
   // ------------------------------------------------------------ clientes usados (para sugerir)
   function mostrarClientes() {
@@ -773,6 +934,19 @@
     if (v.generadoTexto) t += '\nGenerado: ' + v.generadoTexto;
     return t;
   }
+  // El texto que va directo al chat: el mismo, más dónde está la imagen. Viaja dentro de la dirección web de WhatsApp
+  // (si el teléfono abre la página de WhatsApp, la lee su servidor): por eso no lleva el DNI, que está en la imagen.
+  // Las observaciones muy largas van cortadas (enteras están en la imagen), sin partir un emoji al medio.
+  function textoParaElChat(v) {
+    var c = copia(v), n = fotosDe(v).length, partes = ['Firma'];
+    if (n) partes.push(n + (n === 1 ? ' foto' : ' fotos'));
+    if (v.dni) partes.push('DNI');
+    c.dni = '';
+    if (c.obs && c.obs.length > 600) c.obs = c.obs.slice(0, 600).replace(/[\uD800-\uDBFF]$/, '') + '…';
+    var cuales = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1] : partes[0];
+    return textoResumen(c) + '\n' + cuales + ': en la imagen del voucher' +
+      (URL_OFICINA && leer(CLAVE_CODIGO, '') ? ' (llega sola a la planilla de vouchers de la oficina)' : '');
+  }
 
   // Manda la imagen por WhatsApp (en Android abre "Compartir" y se elige WhatsApp).
   function compartir(datos, alSalirTarde) {
@@ -789,6 +963,8 @@
   function pedirOtroToque(datos, alSalirTarde) {
     return new Promise(function (listo, mal) {
       var capa = $('capaMandar');
+      $('capaTexto').textContent = 'Tocá el botón para elegir WhatsApp y a quién mandarlo.';
+      $('enlaceChat').classList.add('oculto'); $('botonMandarAhora').classList.remove('oculto');
       capa.classList.remove('oculto');
       $('botonMandarAhora').focus();
       $('botonMandarAhora').onclick = function () { capa.classList.add('oculto'); compartir(datos, alSalirTarde).then(listo, mal); };
@@ -832,11 +1008,53 @@
   }
   var AVISO_COMPARTIDO = 'Listo. Fijate en WhatsApp que haya salido (sin señal queda con el relojito y sale cuando vuelva).';
 
+  // Directo al chat (número fijo): se abre ya, dentro del toque; la imagen se arma después y va a la oficina.
+  // Si el teléfono no dejó abrir WhatsApp, pide un toque más sobre un enlace.
+  function mandarAlChat(v, d) {
+    var url;
+    try { url = urlChat(d.numero, textoParaElChat(v)); } catch (e) { avisoError(e); return; }
+    if (abrirChat(url)) chatAbierto(v, d);
+    else pedirToqueChat(url, d, function () { chatAbierto(v, d); });
+  }
+  function chatAbierto(v, d) {
+    marcarEnviado(v.id);
+    if (v.carga && v.carga === idCarga) limpiarFormulario();
+    aviso('Se abrió el chat ' + d.deQuien + ': tocá Enviar ➤ en WhatsApp (sin señal queda con el relojito y sale cuando vuelva).', 6000);
+    imagenParaLaOficina(v);
+  }
+  // La imagen de un voucher que salió directo al chat, para la copia de la oficina. Si se está armando otra, o si el
+  // teléfono la corta (el iPhone frena la app mientras está WhatsApp adelante), la arma la cola más tarde: el voucher
+  // queda "falta llegar" hasta que sale.
+  function imagenParaLaOficina(v) {
+    if (!URL_OFICINA || (v.copia && v.copia !== 'falta') || generando) { subirCola(); return; }
+    generando = true;
+    armarImagen(v).then(function (b) { generando = false; v._blob = b; encolarCopia(v); },
+      function () { generando = false; subirCola(); });
+  }
+  function pedirToqueChat(url, d, alAbrir) {
+    var capa = $('capaMandar'), enlace = $('enlaceChat');
+    $('capaTexto').textContent = 'Tocá el botón para abrir el chat ' + d.deQuien + ' en WhatsApp.' +
+      ' Si aparece una página de WhatsApp, tocá ahí el botón verde.';
+    enlace.href = url; enlace.textContent = '💬 Abrir el chat ' + d.deQuien;
+    enlace.classList.remove('oculto'); $('botonMandarAhora').classList.add('oculto');
+    capa.classList.remove('oculto');
+    enlace.focus();
+    enlace.onclick = function () { capa.classList.add('oculto'); alAbrir(); }; // el enlace mismo abre WhatsApp
+    $('botonCancelarMandar').onclick = function () {
+      capa.classList.add('oculto');
+      aviso('No se mandó. Quedó guardado abajo para reenviarlo.', 6000);
+    };
+  }
+
   // ------------------------------------------------------------ copia a la oficina: la cola del teléfono
   // Cada voucher que se pasa a WhatsApp se guarda también en una cola del teléfono (IndexedDB), con su imagen,
   // y se sube solo a la oficina apenas hay señal. Sale de la cola recién cuando la oficina confirma que llegó.
   // Nunca se carga dos veces: la oficina lo reconoce por su número.
-  var bdPromesa = null, bdAnduvo = false, recargarAlVolver = false, subiendo = false, codigoMalo = false, encolando = {};
+  var bdPromesa = null, bdAnduvo = false, recargarAlVolver = false, subiendo = false, codigoMalo = false, maloSinConfirmar = false, encolando = {};
+  // El código que la oficina rechazó queda anotado en el teléfono: así, al abrir la app, el aviso rojo sale enseguida
+  // (también sin señal) y la cola no sube nada hasta que el aviso a la oficina diga si el código anda.
+  function marcarCodigoMalo(codigo) { codigoMalo = true; guardar(CLAVE_MALO, codigo); }
+  function olvidarCodigoMalo() { codigoMalo = false; maloSinConfirmar = false; borrar(CLAVE_MALO); }
   function abrirBD() {
     if (!bdPromesa) {
       bdPromesa = new Promise(function (ok, mal) {
@@ -930,16 +1148,17 @@
         .then(function (resp) {
           clearTimeout(reloj);
           if (resp && resp.ok && resp.id === item.id) {
+            if (codigo === leer(CLAVE_CODIGO, '')) borrar(CLAVE_MALO); // el código anda
             return usarCola('readwrite', function (st) { return st.delete(item.id); })
-              .then(function () { marcarCopia(item.id, 'subido'); return true; });
+              .then(function () { marcarCopia(item.id, 'subido'); subioAlgo = true; return true; });
           }
           if (resp && resp.err === 'codigo') { // solo si es el código que sigue guardado (no uno viejo que se cambió recién)
-            if (codigo === leer(CLAVE_CODIGO, '')) codigoMalo = true;
+            if (codigo === leer(CLAVE_CODIGO, '')) { maloSinConfirmar = false; marcarCodigoMalo(codigo); }
             return false;
           }
           if (resp && resp.err === 'datos') { // la oficina no lo acepta así: no se insiste
             return usarCola('readwrite', function (st) { return st.delete(item.id); })
-              .then(function () { marcarCopia(item.id, 'rechazado'); return true; });
+              .then(function () { marcarCopia(item.id, 'rechazado'); subioAlgo = true; return true; });
           }
           // la oficina contestó con un problema suyo: se posterga y se corta la ronda (no se sube toda la cola de nuevo)
           return reintentarMasTarde(item).then(function () { return false; });
@@ -949,12 +1168,16 @@
         });
     }, function () { return reintentarMasTarde(item).then(function () { return true; }); });
   }
-  var otraRonda = false;
+  var otraRonda = false, subioAlgo = false; // subioAlgo: en esta ronda salió algo de la cola (cambió la cuenta)
   function subirCola() {
     if (!URL_OFICINA) return;
     if (subiendo) { otraRonda = true; return; } // se pidió durante una ronda: apenas termina, sale otra
     var codigo = leer(CLAVE_CODIGO, '');
-    if (navigator.onLine === false || !codigo || codigoMalo) { contarPendientes(); return; }
+    if (navigator.onLine === false || !codigo || codigoMalo) {
+      // no se sube, pero la imagen de un voucher que fue directo al chat se puede armar y dejar en la cola igual
+      usarCola('readonly', function (st) { return st.getAll(); }).then(recuperarFaltantes, function () {});
+      contarPendientes(); return;
+    }
     subiendo = true; otraRonda = false;
     usarCola('readonly', function (st) { return st.getAll(); }).then(function (items) {
       recuperarFaltantes(items);
@@ -966,16 +1189,25 @@
       }, Promise.resolve(true));
     }).catch(function () {}).then(function () {
       subiendo = false; contarPendientes();
+      // el aviso a la oficina sale recién ahora, con la cuenta de lo que falta ya al día
+      // (si subió algo, sale sí o sí: así "Vouchers sin subir" no queda con los que acaban de llegar)
       if (otraRonda) { otraRonda = false; setTimeout(subirCola, 0); }
+      else if (subioAlgo) { subioAlgo = false; avisarALaOficina(true); }
+      else avisarALaOficina();
+    });
+  }
+  // Cuántos vouchers de este teléfono faltan llegar a la oficina (los de la cola y los que se cayeron de la cola).
+  function contarFaltan() {
+    return usarCola('readonly', function (st) { return st.getAllKeys(); }).then(function (claves) {
+      var hay = {};
+      (claves || []).forEach(function (k) { hay[k] = true; });
+      return (claves || []).length + leerVouchers().filter(function (x) { return x.copia === 'falta' && !hay[x.id]; }).length;
     });
   }
   function contarPendientes() {
     if (!URL_OFICINA) return;
     mostrarAvisoCodigo();
-    usarCola('readonly', function (st) { return st.getAllKeys(); }).then(function (claves) {
-      var hay = {};
-      (claves || []).forEach(function (k) { hay[k] = true; });
-      var n = (claves || []).length + leerVouchers().filter(function (x) { return x.copia === 'falta' && !hay[x.id]; }).length;
+    contarFaltan().then(function (n) {
       var e = $('estadoOficina');
       e.textContent = n ? '⏳ ' + n + (n === 1 ? ' voucher falta llegar' : ' vouchers faltan llegar') + ' a la oficina: se mandan solos cuando hay señal.' : '';
       e.classList.toggle('oculto', !n);
@@ -996,12 +1228,70 @@
   }
   $('avisoCodigo').addEventListener('click', function () { $('botonCadete').click(); });
 
+  // ------------------------------------------------------------ aviso a la oficina: "tengo la app y la estoy usando"
+  // Con señal y con código, avisa a la oficina al abrir la app y mientras está en pantalla: como mucho cada 30 minutos,
+  // o antes si cambió algo (el código, el nombre, la versión, si está instalada o cuántos vouchers faltan subir).
+  // Así en la hoja "Cadetes" se ve si la tiene instalada, la última vez que la usó, cuántos vouchers le faltan subir,
+  // la versión y el nombre que puso. No manda la ubicación ni datos de ninguna entrega.
+  // Si la oficina contesta que el código no anda (o que lo dieron de baja), aparece el aviso rojo sin esperar a un voucher;
+  // y si después lo vuelven a activar, el aviso se va solo (pregunta cada minuto mientras está en pantalla) y sale lo que
+  // estaba esperando.
+  var CLAVE_AVISO = 'vdn_aviso', avisando = false, avisoPendiente = false, ultimoIntentoAviso = 0;
+  function avisarALaOficina(forzar) {
+    if (!URL_OFICINA || navigator.onLine === false) return;
+    if (subiendo && forzar !== true) return; // mientras sube la cola, la cuenta no sirve: avisa subirCola al terminar
+    if (avisando) { if (forzar === true) avisoPendiente = true; return; } // sale apenas termine el que está en camino
+    var codigo = leer(CLAVE_CODIGO, ''), cadete = leer(CLAVE_CADETE, '');
+    if (!codigo || !cadete) return;
+    var ahora = Date.now();
+    if (forzar !== true && ahora - ultimoIntentoAviso < 60000) return;
+    avisando = true; avisoPendiente = false;
+    // sin respuesta clara: si el aviso rojo venía de la marca del teléfono (sin confirmar), se deja probar a la cola,
+    // que también se da cuenta si el código no anda
+    function noSeSabe() {
+      if (maloSinConfirmar && codigo === leer(CLAVE_CODIGO, '')) { maloSinConfirmar = false; codigoMalo = false; mostrarAvisoCodigo(); subirCola(); }
+    }
+    contarFaltan().catch(function () { return null; }).then(function (faltan) {
+      var antes = leer(CLAVE_AVISO, null) || {};
+      var igual = antes.k === codigo && antes.cadete === cadete && antes.app === VERSION_APP && antes.instalada === enModoApp &&
+        antes.faltan === faltan;
+      if (forzar !== true && igual && !codigoMalo && ahora - (antes.t || 0) < 30 * 60 * 1000) return;
+      ultimoIntentoAviso = ahora;
+      var corte = window.AbortController ? new AbortController() : null;
+      var reloj = setTimeout(function () { if (corte) corte.abort(); }, 30000);
+      var ping = { app: VERSION_APP, instalada: enModoApp, nombre: cadete, navegador: esSamsung ? 'Samsung' : '',
+        sistema: esIphone ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'otro' };
+      if (typeof faltan === 'number') ping.pendientes = faltan;
+      // como texto simple, igual que los vouchers (así el navegador lo manda directo a Google)
+      return fetch(URL_OFICINA, { method: 'POST', body: JSON.stringify({ k: codigo, ping: ping }), signal: corte ? corte.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (resp) {
+          if (codigo !== leer(CLAVE_CODIGO, '')) return; // se cambió el código mientras tanto: sale otro aviso con el nuevo
+          // 'datos' lo contesta el programa anterior de la oficina (no conoce este aviso), pero quiere decir que el código anda
+          if (resp && (resp.ok || resp.err === 'datos')) {
+            guardar(CLAVE_AVISO, { t: Date.now(), k: codigo, cadete: cadete, app: VERSION_APP, instalada: enModoApp, faltan: faltan });
+            if (resp.ok && 'wa' in resp) guardarWAOficina(resp.wa); // el WhatsApp fijo de la hoja "Ajustes" (si no viene, queda el que había)
+            if (codigoMalo) { olvidarCodigoMalo(); mostrarAvisoCodigo(); subirCola(); } // la oficina lo volvió a activar
+            else borrar(CLAVE_MALO);
+          } else if (resp && resp.err === 'codigo') {
+            borrar(CLAVE_AVISO); maloSinConfirmar = false; marcarCodigoMalo(codigo); contarPendientes();
+          } else noSeSabe();
+        }, noSeSabe) // sin señal o la oficina no contestó: se vuelve a intentar más tarde
+        .then(function () { clearTimeout(reloj); });
+    }).catch(function () {}).then(function () {
+      avisando = false;
+      // si mientras tanto se pidió otro aviso, o se cambió el código o el nombre, sale otro con lo de ahora
+      if (avisoPendiente || codigo !== leer(CLAVE_CODIGO, '') || cadete !== leer(CLAVE_CADETE, '')) { avisoPendiente = false; avisarALaOficina(true); }
+    });
+  }
+
   // ------------------------------------------------------------ generar y mandar
   function marcarFalta(el, falta) { el.classList.toggle('falta', !!falta); }
   $('formulario').addEventListener('submit', function (e) {
     e.preventDefault();
     var boton = $('botonEnviar');
-    if (boton.disabled || generando) return;
+    if (boton.disabled) return;
+    if (generando) { aviso('Esperá un segundo: se está armando la imagen del voucher anterior'); return; }
     if (fotosCargando) { aviso('Esperá un segundo: se está cargando la foto'); return; }
     var faltan = [];
     ['cliente', 'direccion', 'recibe'].forEach(function (k) {
@@ -1032,6 +1322,11 @@
     lista.unshift(v); guardarVouchers(lista);
     recordarCliente(v.cliente);
     mostrarHistorial();
+    var d = destinoWA();
+    if (d && navigator.onLine !== false) { mandarAlChat(v, d); return; } // directo al chat del número fijo
+    // sin señal el chat directo puede no abrir (en algunos teléfonos pasa por una página de WhatsApp): va como antes,
+    // con la imagen, y WhatsApp lo deja con el relojito hasta que vuelva la señal
+    if (d) aviso('Sin señal: elegí el chat ' + d.deQuien + ' en WhatsApp. Sale cuando vuelva la señal.', 8000);
     boton.disabled = true; boton.textContent = 'Generando…';
     mandar(v).then(function (r) {
       if (r === 'compartido' || r === 'descargado') {
@@ -1043,7 +1338,7 @@
         aviso('No se mandó. Quedó guardado abajo para reenviarlo. Para hacer otro, tocá "Empezar otro voucher".', 6000);
       }
     }).catch(avisoError).then(function () {
-      boton.disabled = false; boton.textContent = '📤 Generar y mandar por WhatsApp';
+      boton.disabled = false; boton.textContent = etiquetaEnviar();
     });
   });
 
@@ -1070,7 +1365,7 @@
 
   // ------------------------------------------------------------ historial
   function mostrarHistorial() {
-    var lista = leerVouchers(), cont = $('listaHistorial');
+    var lista = leerVouchers(), cont = $('listaHistorial'), destino = destinoWA();
     cont.innerHTML = '';
     if (!lista.length) { cont.innerHTML = '<p class="vacio">Todavía no hay vouchers.</p>'; return; }
     // los últimos 15, y siempre los que no salieron
@@ -1084,29 +1379,46 @@
         : v.copia === 'rechazado' ? ' · ⚠ la oficina no lo aceptó' : ' · falta llegar a la oficina';
       datos.appendChild(document.createTextNode(v.fechaTexto + ' · recibió ' + v.recibe +
         (v.enviado ? ' · ✔ compartido' : ' · ⏳ sin enviar') + oficina + (v.sinFotos ? ' · sin fotos guardadas' : '')));
+      // con número fijo: "Reenviar" abre ese chat de nuevo e "Imagen" comparte la imagen (se elige a quién);
+      // sin número fijo: "Reenviar" comparte la imagen, como antes
+      var botones = document.createElement('div'); botones.className = 'botones';
       var reenviar = document.createElement('button'); reenviar.type = 'button'; reenviar.className = 'boton'; reenviar.textContent = 'Reenviar';
       reenviar.addEventListener('click', function () {
-        if (reenviar.disabled || generando) return;
-        reenviar.disabled = true;
-        mandar(v).then(function (r) {
-          if (r === 'compartido' || r === 'descargado') {
-            marcarEnviado(v.id);
-            encolarCopia(v);
-            if (v.carga && v.carga === idCarga) limpiarFormulario(); // era la misma entrega que estaba cargada arriba
-            aviso(r === 'compartido' ? AVISO_COMPARTIDO : 'Se bajó la imagen: adjuntala en WhatsApp.', 6000);
-          }
-        }).catch(avisoError).then(function () { reenviar.disabled = false; });
+        var d = destinoWA();
+        if (d && navigator.onLine !== false) { mandarAlChat(v, d); return; }
+        if (d) aviso('Sin señal: elegí el chat ' + d.deQuien + ' en WhatsApp. Sale cuando vuelva la señal.', 8000);
+        compartirDeNuevo(reenviar, v);
       });
-      fila.appendChild(datos); fila.appendChild(reenviar);
+      botones.appendChild(reenviar);
+      if (destino) {
+        var imagen = document.createElement('button'); imagen.type = 'button'; imagen.className = 'boton'; imagen.textContent = 'Imagen';
+        imagen.addEventListener('click', function () { compartirDeNuevo(imagen, v); });
+        botones.appendChild(imagen);
+      }
+      fila.appendChild(datos); fila.appendChild(botones);
       cont.appendChild(fila);
     });
+  }
+  // Comparte la imagen de un voucher de la lista (se elige a quién mandarla).
+  function compartirDeNuevo(boton, v) {
+    if (boton.disabled) return;
+    if (generando) { aviso('Esperá un segundo: se está armando la imagen de otro voucher'); return; }
+    boton.disabled = true;
+    mandar(v).then(function (r) {
+      if (r === 'compartido' || r === 'descargado') {
+        marcarEnviado(v.id);
+        encolarCopia(v);
+        if (v.carga && v.carga === idCarga) limpiarFormulario(); // era la misma entrega que estaba cargada arriba
+        aviso(r === 'compartido' ? AVISO_COMPARTIDO : 'Se bajó la imagen: adjuntala en WhatsApp.', 6000);
+      }
+    }).catch(avisoError).then(function () { boton.disabled = false; });
   }
 
   // ------------------------------------------------------------ arranque
   mostrarCadete();
   mostrarClientes();
   recuperarBorrador();
-  mostrarHistorial();
+  mostrarDestino(); // también arma "Últimos vouchers"
   mostrarSenal();
   if (leer(CLAVE_CADETE, '')) buscarUbicacion(); else mostrarUbicacion(); // la primera vez, recién después del nombre
   setInterval(function () { if (document.visibilityState === 'visible') { refrescarUbicacion(); mostrarUbicacion(); } }, UBICACION_REFRESCAR_MS);
@@ -1114,16 +1426,22 @@
   mostrarOtro();
   // la cola de la oficina: al abrir, al volver la señal, al volver a la app y cada minuto mientras está en pantalla
   if (URL_OFICINA) {
+    // si la oficina ya había rechazado este código, el aviso rojo sale enseguida y la cola espera a que conteste el aviso
+    var marcaMalo = leer(CLAVE_MALO, '');
+    if (marcaMalo && marcaMalo === leer(CLAVE_CODIGO, '')) { codigoMalo = true; maloSinConfirmar = true; }
+    else if (marcaMalo) borrar(CLAVE_MALO); // era de un código que ya se cambió
     mostrarAvisoCodigo();
     setTimeout(subirCola, 1500);
-    window.addEventListener('online', subirCola);
+    setTimeout(function () { avisarALaOficina(); }, 2500);
+    window.addEventListener('online', function () { subirCola(); avisarALaOficina(); });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
       // la base del teléfono quedó cortada (iPhone viejo): se recarga la app, si no hay nada a medio cargar
       if (recargarAlVolver && !hayAlgoCargado() && !generando && $('capaMandar').classList.contains('oculto')) { location.reload(); return; }
       subirCola();
+      avisarALaOficina();
     });
-    setInterval(function () { if (document.visibilityState === 'visible') subirCola(); }, 60000);
+    setInterval(function () { if (document.visibilityState === 'visible') { subirCola(); avisarALaOficina(); } }, 60000);
   }
   // que Chrome no borre los datos de la app si el teléfono se llena
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
@@ -1136,11 +1454,13 @@
     }).catch(function () {});
   }
   // para las pruebas automáticas (no lo usa nadie más)
-  window.__voucherDN = { armarImagen: armarImagen, textoResumen: textoResumen,
+  window.__voucherDN = { armarImagen: armarImagen, textoResumen: textoResumen, textoChat: textoParaElChat,
+    destino: destinoWA, numeroWhatsApp: numeroWhatsApp, urlChat: urlChat,
     trazos: function () { return trazos; }, fotos: function () { return fotos; },
     estado: function () { return { idCarga: idCarga, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma,
-      fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, subiendo: subiendo }; },
-    subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung,
+      fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, maloSinConfirmar: maloSinConfirmar,
+      subiendo: subiendo, avisando: avisando }; },
+    subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung, avisar: avisarALaOficina,
     cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
 </script>
