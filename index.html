@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ff8c00">
+<meta name="theme-color" content="#000000">
+<!-- siempre en modo claro: el modo noche del celular no la oscurece (si no, la firma no se ve) -->
+<meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-apple-180.png">
 <title>Voucher DN</title>
 <!--
   Voucher DN: comprobante de entrega firmado, para los cadetes de Mensajería DN.
@@ -18,16 +20,18 @@
 -->
 <style>
   :root {
-    --naranja: #ff8c00; --naranja-osc: #e07b00; --texto: #1d1d1f; --gris: #6b6b70;
+    color-scheme: only light;
+    --marca: #d61113; --marca-osc: #a80d0f; --texto: #1d1d1f; --gris: #6b6b70;
     --borde: #d6d6db; --fondo: #f4f4f6; --tarjeta: #ffffff; --ok: #1e8e3e; --error: #c62828;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--fondo); color: var(--texto);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--naranja); color: var(--texto);
-    padding: calc(10px + env(safe-area-inset-top)) 16px 10px; display: flex; align-items: center; gap: 10px; }
+  header { position: sticky; top: 0; z-index: 5; background: #000; color: #fff; border-bottom: 3px solid var(--marca);
+    padding: calc(8px + env(safe-area-inset-top)) 16px 8px; display: flex; align-items: center; gap: 10px; }
+  header img { width: 40px; height: 40px; border-radius: 50%; display: block; }
   header h1 { font-size: 20px; margin: 0; flex: 1; }
-  header button { background: rgba(255,255,255,.4); color: var(--texto); border: 0; border-radius: 10px;
+  header button { background: rgba(255,255,255,.16); color: #fff; border: 0; border-radius: 10px;
     padding: 8px 12px; font-size: 15px; font-weight: 600; }
   main { max-width: 640px; margin: 0 auto; padding: 12px 12px 40px; }
   .aviso { background: #fff4e5; border: 1px solid #ffd59e; color: #6a3d00; border-radius: 12px;
@@ -40,16 +44,16 @@
   input[type=text], input[type=tel], textarea { width: 100%; font-size: 18px; padding: 12px;
     border: 1px solid var(--borde); border-radius: 12px; background: #fff; color: var(--texto); }
   textarea { min-height: 70px; resize: vertical; }
-  input:focus, textarea:focus { outline: 2px solid var(--naranja); border-color: var(--naranja); }
+  input:focus, textarea:focus { outline: 2px solid var(--marca); border-color: var(--marca); }
   .falta { border-color: var(--error) !important; background: #fff7f7 !important; }
   .fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { font-family: inherit; cursor: pointer; }
   .boton { border: 1px solid var(--borde); background: #fff; color: var(--texto); border-radius: 12px;
     padding: 12px 14px; font-size: 17px; min-height: 48px; }
   .boton[disabled] { opacity: .5; }
-  .grande { width: 100%; border: 0; background: var(--naranja); color: var(--texto); font-size: 20px; font-weight: 700;
+  .grande { width: 100%; border: 0; background: var(--marca); color: #fff; font-size: 20px; font-weight: 700;
     border-radius: 14px; padding: 16px; min-height: 60px; margin-top: 14px; }
-  .grande:active { background: var(--naranja-osc); }
+  .grande:active { background: var(--marca-osc); }
   .grande[disabled] { opacity: .6; }
   #firmaCaja { position: relative; border: 2px dashed var(--borde); border-radius: 14px; background: #fff;
     height: 230px; touch-action: none; overflow: hidden; }
@@ -88,6 +92,7 @@
 </head>
 <body>
 <header>
+  <img src="icono-192.png" alt="" width="40" height="40">
   <h1>Voucher DN</h1>
   <button id="botonCadete" type="button" title="Cambiar el nombre del cadete">👤 <span id="cadeteNombre">—</span></button>
 </header>
@@ -97,6 +102,11 @@
   <div id="avisoInstalar" class="aviso oculto">
     📲 Instalá la app en el teléfono para abrirla rápido y usarla sin señal.
     <div class="fila" style="margin-top:8px"><button id="botonInstalar" class="boton" type="button">Instalar</button></div>
+  </div>
+  <div id="avisoSamsung" class="aviso oculto">
+    🌐 Para instalar la app hay que abrir este link con <b>Chrome</b> (el navegador de Samsung no la instala).
+    <div class="fila" style="margin-top:8px"><button id="copiarLink" class="boton" type="button">Copiar el link</button></div>
+    <p class="chico" style="margin:6px 0 0">Después abrí Chrome, tocá la barra de arriba y pegalo.</p>
   </div>
   <p id="listaSinSenal" class="chico oculto">✔ Lista para usar sin señal</p>
   <div id="avisoCodigo" class="aviso oculto" role="button" tabindex="0"></div>
@@ -169,7 +179,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.2</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.3</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -238,7 +248,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = '';
-  var CLAVE_CODIGO = 'vdn_codigo', VERSION_APP = '1.2';
+  var CLAVE_CODIGO = 'vdn_codigo', VERSION_APP = '1.3';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -339,6 +349,17 @@
       'Después <b>abrila una vez desde el ícono, con señal</b>, y poné tu nombre ahí. Lo que hagas acá en Safari no pasa a la app.';
     $('avisoInstalar').classList.remove('oculto');
   }
+
+  // En el navegador de Samsung la app no se instala: se avisa que hay que abrir el link con Chrome.
+  var esSamsung = /SamsungBrowser/i.test(navigator.userAgent);
+  function mostrarAvisoSamsung() { $('avisoSamsung').classList.remove('oculto'); }
+  if (esSamsung && !enModoApp) mostrarAvisoSamsung();
+  $('copiarLink').addEventListener('click', function () {
+    var cod = leer(CLAVE_CODIGO, ''), link = location.origin + location.pathname + (cod ? '#k=' + cod : '');
+    var copiar = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(link) : Promise.reject();
+    copiar.then(function () { aviso('Link copiado. Abrí Chrome, tocá la barra de arriba y pegalo.', 6000); },
+      function () { window.prompt('Copiá este link y pegalo en Chrome:', link); });
+  });
 
   // ------------------------------------------------------------ fotos (opcionales): de la cámara o de la galería
   var MAX_FOTOS = 3;
@@ -481,7 +502,8 @@
   }
   function redibujarFirma() {
     var r = lienzo.getBoundingClientRect();
-    ctx.clearRect(0, 0, r.width, r.height);
+    // fondo blanco pintado en la firma: aunque el celular oscurezca la página, la firma se sigue viendo
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, r.width, r.height);
     dibujarTrazos(ctx, r.width, r.height, 2.6, trazos);
     $('firmaTexto').style.display = trazos.length ? 'none' : 'block';
   }
@@ -653,7 +675,10 @@
 
   // Arma la imagen (JPG) con todos los datos, la firma y las fotos.
   function armarImagen(v) {
-    return Promise.all(fotosDe(v).map(function (src) { return cargarImagen(src).catch(function () { return null; }); })).then(function (cargadas) {
+    var cargas = fotosDe(v).map(function (src) { return cargarImagen(src).catch(function () { return null; }); });
+    cargas.unshift(cargarImagen('icono-512.png').catch(function () { return null; })); // el logo de DN
+    return Promise.all(cargas).then(function (cargadas) {
+      var logo = cargadas.shift();
       var fotosV = cargadas.filter(Boolean);
       var ANCHO = 1080, M = 60, ANCHO_TEXTO = ANCHO - 2 * M;
       var filas = [
@@ -671,10 +696,13 @@
         var y = 0;
         if (dibujar) {
           c.fillStyle = '#ffffff'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-          c.fillStyle = '#ff8c00'; c.fillRect(0, 0, ANCHO, 170);
-          c.fillStyle = '#ffffff'; c.font = 'bold 56px system-ui, sans-serif'; c.textBaseline = 'top';
-          c.fillText('MENSAJERÍA DN', M, 30);
-          c.font = '36px system-ui, sans-serif'; c.fillText('Voucher de entrega', M, 104);
+          c.fillStyle = '#000000'; c.fillRect(0, 0, ANCHO, 170);
+          c.fillStyle = '#d61113'; c.fillRect(0, 170, ANCHO, 8);
+          var xTexto = M;
+          if (logo) { c.drawImage(logo, M - 12, 13, 144, 144); xTexto = M + 150; }
+          c.fillStyle = '#ffffff'; c.font = 'bold 54px system-ui, sans-serif'; c.textBaseline = 'top';
+          c.fillText('Voucher de entrega', xTexto, 34);
+          c.fillStyle = '#d0d0d4'; c.font = '32px system-ui, sans-serif'; c.fillText('DN Mensajería Empresarial', xTexto, 104);
         }
         y = 210;
         filas.forEach(function (f) {
@@ -1112,7 +1140,7 @@
     trazos: function () { return trazos; }, fotos: function () { return fotos; },
     estado: function () { return { idCarga: idCarga, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma,
       fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, subiendo: subiendo }; },
-    subirCola: subirCola,
+    subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung,
     cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
 </script>

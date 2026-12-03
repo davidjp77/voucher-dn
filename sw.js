@@ -1,9 +1,9 @@
 // Voucher DN: guarda la app en el teléfono para que abra y funcione sin señal.
 // Cuando hay señal, busca la versión nueva en segundo plano (queda para la próxima vez que se abra).
-var VERSION = 'voucher-dn-2';
+var VERSION = 'voucher-dn-3';
 // './' y no 'index.html': algunos servidores (por ejemplo Cloudflare Pages) redirigen index.html a la carpeta,
 // y una respuesta redirigida no sirve para abrir la app sin señal.
-var ARCHIVOS = ['./', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png'];
+var ARCHIVOS = ['./', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-maskable-512.png', 'icono-apple-180.png'];
 
 // Baja un archivo nuevo (sin usar copias viejas del navegador) y lo guarda; si vino redirigido, guarda una copia limpia.
 function guardarLimpio(cache, url) {
