@@ -22,6 +22,9 @@
   - 1.7 (03/12/2026): un solo comprobante; obligatorios solo el cliente y la dirección (quién recibe y la firma, opcionales).
     Extras de un toque (vuelta, demora con sus minutos, traslado de valores con el importe y la moneda: la app solo anota,
     no calcula plata) y "No se pudo entregar" (motivo, foto del lugar, hora y ubicación de la visita; va siempre con la imagen).
+  - 1.8 (04/12/2026): la firma se activa recién al tocar el recuadro (antes, al bajar con el dedo por arriba, se hacía
+    un trazo). Quieta, el dedo pasa por arriba y la página baja; activa (borde rojo), se firma como siempre. Un trazo
+    que se va lejos del recuadro (era el dedo que quería bajar la página) no cuenta.
 -->
 <style>
   :root {
@@ -60,14 +63,23 @@
     border-radius: 14px; padding: 16px; min-height: 60px; margin-top: 14px; }
   .grande:active { background: var(--marca-osc); }
   .grande[disabled] { opacity: .6; }
+  /* la firma (1.8): quieta, el dedo pasa por arriba y la página sube o baja (no se hace ningún trazo; de costado no
+     pasa nada); un toque la activa (borde rojo) y ahí se firma. Ver "firma con el dedo" en el código.
+     (el segundo touch-action deja además agrandar con dos dedos; el teléfono que no lo entiende se queda con el primero) */
   #firmaCaja { position: relative; border: 2px dashed var(--borde); border-radius: 14px; background: #fff;
-    height: 230px; touch-action: none; overflow: hidden; }
+    height: 230px; touch-action: pan-y; touch-action: pan-y pinch-zoom; overflow: hidden; cursor: pointer;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #firmaCaja.activa { touch-action: none; border-style: solid; border-color: var(--marca); cursor: crosshair; }
   #firmaCaja.falta { border-color: var(--error); }
-  #firma { width: 100%; height: 100%; display: block; touch-action: none; }
+  #firma { width: 100%; height: 100%; display: block; touch-action: pan-y; touch-action: pan-y pinch-zoom; }
+  #firmaCaja.activa #firma { touch-action: none; }
   #firmaGuia { position: absolute; left: 0; right: 0; bottom: 46px; border-top: 1px solid #e2e2e6;
     margin: 0 18px; pointer-events: none; }
   #firmaTexto { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: #b9b9bf;
     pointer-events: none; font-size: 18px; }
+  #firmaCaja:not(.activa) #firmaTexto { color: var(--gris); font-weight: 600; }
+  #firmaSeguir { position: absolute; top: 8px; right: 8px; pointer-events: none; font-size: 13px; color: var(--gris);
+    background: rgba(255,255,255,.92); border: 1px solid var(--borde); border-radius: 8px; padding: 2px 8px; }
   #fotosVista { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   #fotosVista .foto { position: relative; }
   #fotosVista img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; display: block; border: 1px solid var(--borde); }
@@ -286,7 +298,8 @@
       <div id="firmaCaja">
         <canvas id="firma"></canvas>
         <div id="firmaGuia"></div>
-        <div id="firmaTexto">Firmá acá con el dedo</div>
+        <div id="firmaTexto">✍️ Tocá acá para firmar</div>
+        <div id="firmaSeguir" class="oculto">Tocá para seguir firmando</div>
       </div>
       <div class="fila" style="margin-top:8px">
         <button id="deshacerTrazo" class="boton" type="button">↩️ Deshacer trazo</button>
@@ -308,7 +321,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.7</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.8</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -401,7 +414,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.7';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.8';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -799,6 +812,34 @@
   // ------------------------------------------------------------ firma con el dedo
   var lienzo = $('firma'), ctx = lienzo.getContext('2d');
   var trazos = [], trazoActual = null, punteroActivo = null; // puntos guardados de 0 a 1, para redibujar a cualquier tamaño
+  // 1.8: la firma está quieta hasta que se toca el recuadro (un toque de los que hacen clic: el dedo que arrastra, el que
+  // se queda apoyado o el que frena la página que venía bajando no la activan). Quieta, el dedo que pasa por arriba para
+  // bajar mueve la página y no dibuja nada. Activa (borde rojo), se firma como siempre. Vuelve a quedar quieta a los 20 s
+  // de tocarla si nadie firma, a los 4 s del último trazo, al tocar algo fuera de la firma, al pasar a "No se pudo
+  // entregar", al empezar otro voucher y al salir de la app. Un trazo que se va lejos de la firma (más de 40 px por
+  // arriba o por abajo: era para mover la página) se borra solo y la firma queda quieta. Lo ya firmado no se toca.
+  var firmaActiva = false, relojFirma = null;
+  var FIRMA_ESPERA_MS = 20000, FIRMA_PAUSA_MS = 4000, FIRMA_SALIDA_PX = 40;
+  function pintarAvisosFirma() {
+    $('firmaTexto').style.display = trazos.length ? 'none' : 'block';
+    $('firmaSeguir').classList.toggle('oculto', firmaActiva || !trazos.length);
+  }
+  function pintarFirmaActiva() {
+    $('firmaCaja').classList.toggle('activa', firmaActiva);
+    $('firmaTexto').textContent = firmaActiva ? 'Firmá acá con el dedo' : '✍️ Tocá acá para firmar';
+    pintarAvisosFirma();
+  }
+  // a los "ms" sin firmar vuelve a quedar quieta (con un trazo a medio hacer, no)
+  function aquietarFirmaEn(ms) {
+    clearTimeout(relojFirma);
+    relojFirma = setTimeout(function () { relojFirma = null; if (!trazoActual) desactivarFirma(); }, ms);
+  }
+  function activarFirma() { firmaActiva = true; pintarFirmaActiva(); aquietarFirmaEn(FIRMA_ESPERA_MS); }
+  function desactivarFirma() {
+    clearTimeout(relojFirma); relojFirma = null;
+    if (!firmaActiva) return;
+    firmaActiva = false; pintarFirmaActiva();
+  }
   function ajustarFirma() {
     var r = lienzo.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (!r.width || !r.height) return;
@@ -826,15 +867,17 @@
     // fondo blanco pintado en la firma: aunque el celular oscurezca la página, la firma se sigue viendo
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, r.width, r.height);
     dibujarTrazos(ctx, r.width, r.height, 2.6, trazos);
-    $('firmaTexto').style.display = trazos.length ? 'none' : 'block';
+    pintarAvisosFirma();
   }
   function punto(e) {
     var r = lienzo.getBoundingClientRect();
     return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))];
   }
   lienzo.addEventListener('pointerdown', function (e) {
+    if (!firmaActiva) return; // quieta: no dibuja (el dedo que pasa por arriba mueve la página; un toque la activa)
     e.preventDefault();
     if (trazoActual && e.pointerId !== punteroActivo) return; // otro dedo o la palma mientras se firma: no cuenta
+    clearTimeout(relojFirma); relojFirma = null; // mientras se firma no se aquieta
     try { lienzo.setPointerCapture(e.pointerId); } catch (x) {}
     punteroActivo = e.pointerId;
     var r = lienzo.getBoundingClientRect();
@@ -861,6 +904,8 @@
   lienzo.addEventListener('pointermove', function (e) {
     if (!trazoActual || e.pointerId !== punteroActivo) return;
     e.preventDefault();
+    var r = lienzo.getBoundingClientRect();
+    if (e.clientY < r.top - FIRMA_SALIDA_PX || e.clientY > r.bottom + FIRMA_SALIDA_PX) { trazoQueSeFue(e); return; }
     // los puntos intermedios que junta el teléfono, para que la firma salga suave (si no hay, el evento solo)
     var eventos = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
     if (!eventos.length) eventos = [e];
@@ -870,20 +915,41 @@
   function terminarTrazo(e) {
     if (!trazoActual || (e && e.pointerId !== punteroActivo)) return;
     trazoActual = null; punteroActivo = null;
+    if (firmaActiva) aquietarFirmaEn(FIRMA_PAUSA_MS);
     guardarBorrador(); mostrarOtro(); mostrarUbicacion(); // con la firma ya hecha, la ubicación pasa a ser la de la entrega
   }
   lienzo.addEventListener('pointerup', terminarTrazo);
   lienzo.addEventListener('pointercancel', terminarTrazo);
   lienzo.addEventListener('pointerleave', terminarTrazo);
+  // el dedo se fue lejos de la firma: no era para firmar sino para mover la página. Ese trazo no cuenta y queda quieta
+  function trazoQueSeFue(e) {
+    var i = trazos.indexOf(trazoActual);
+    if (i >= 0) trazos.splice(i, 1);
+    trazoActual = null; punteroActivo = null;
+    try { lienzo.releasePointerCapture(e.pointerId); } catch (x) {}
+    if (!trazos.length) firmaVacia();
+    desactivarFirma();
+    redibujarFirma(); guardarBorrador(); mostrarUbicacion(); mostrarOtro();
+  }
+  // un toque en la firma quieta la activa. Es el "clic" del teléfono: el dedo que arrastra, el que se queda apoyado o
+  // el que frena la página que venía bajando no hacen clic, y no la activan
+  $('firmaCaja').addEventListener('click', function () { if (!firmaActiva) activarFirma(); });
+  // tocar algo fuera de la firma (otro campo, un botón o la página para bajar) la deja quieta
+  document.addEventListener('pointerdown', function (e) {
+    if (firmaActiva && !trazoActual && !$('bloqueFirma').contains(e.target)) desactivarFirma();
+  }, true);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') desactivarFirma(); });
   function firmaVacia() { inicioFirma = 0; aspectoFirma = 0; ubicacionFirma = null; }
   $('deshacerTrazo').addEventListener('click', function () {
     if (!trazos.length) return;
     trazos.pop(); trazoActual = null; punteroActivo = null;
     if (!trazos.length) firmaVacia();
+    if (firmaActiva) aquietarFirmaEn(trazos.length ? FIRMA_PAUSA_MS : FIRMA_ESPERA_MS);
     redibujarFirma(); guardarBorrador(); mostrarUbicacion(); mostrarOtro();
   });
   $('borrarFirma').addEventListener('click', function () {
     trazos = []; trazoActual = null; punteroActivo = null; firmaVacia();
+    if (firmaActiva) aquietarFirmaEn(FIRMA_ESPERA_MS);
     redibujarFirma(); guardarBorrador(); mostrarUbicacion(); mostrarOtro();
   });
   window.addEventListener('resize', function () { ajustarFirma(); ajustarImporte(); });
@@ -988,6 +1054,7 @@
   // vuelven), las fotos pasan a ser del lugar y el botón grande manda el NO ENTREGADO con la imagen.
   function pintarModo() {
     var no = modoNoEntregado();
+    if (no) desactivarFirma(); // la firma se esconde: queda quieta
     pintarMarcadas();
     $('panelNoEntregado').classList.toggle('oculto', !no);
     $('bloqueRecibe').classList.toggle('oculto', no);
@@ -1794,7 +1861,7 @@
   function limpiarFormulario() {
     ['cliente', 'direccion', 'recibe', 'dni', 'obs'].forEach(function (k) { campos[k].value = ''; marcarFalta(campos[k], false); });
     marcarFalta($('firmaCaja'), false);
-    trazos = []; trazoActual = null; punteroActivo = null; firmaVacia(); redibujarFirma();
+    trazos = []; trazoActual = null; punteroActivo = null; firmaVacia(); desactivarFirma(); redibujarFirma();
     // lo de la 1.7, como recién abierta: sin extras, paneles cerrados, Pesos marcado y modo entrega
     ['campoVuelta', 'campoDemora', 'campoValores', 'campoNoEntregado'].forEach(function (id) { $(id).checked = false; });
     minutosBoton = ''; $('campoMinutos').value = ''; $('campoImporte').value = importeAntes = ''; elegir('moneda', 'ARS'); elegir('motivo', '');
