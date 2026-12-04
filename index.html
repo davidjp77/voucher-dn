@@ -19,6 +19,9 @@
     en su planilla, hoja "Ajustes"; directo va el texto, porque WhatsApp no deja elegir el contacto cuando va una imagen).
   - Copia a la oficina: con el código del cadete, cada voucher (con su imagen) se sube solo a la planilla de Mensajería DN.
   - Se instala desde el link ("Agregar a la pantalla de inicio"), sin tienda de aplicaciones.
+  - 1.7 (03/12/2026): un solo comprobante; obligatorios solo el cliente y la dirección (quién recibe y la firma, opcionales).
+    Extras de un toque (vuelta, demora con sus minutos, traslado de valores con el importe y la moneda: la app solo anota,
+    no calcula plata) y "No se pudo entregar" (motivo, foto del lugar, hora y ubicación de la visita; va siempre con la imagen).
 -->
 <style>
   :root {
@@ -45,7 +48,7 @@
   .opcional { font-weight: 400; color: var(--gris); font-size: 15px; }
   input[type=text], input[type=tel], textarea { width: 100%; font-size: 18px; padding: 12px;
     border: 1px solid var(--borde); border-radius: 12px; background: #fff; color: var(--texto); }
-  textarea { min-height: 70px; resize: vertical; }
+  textarea { min-height: 70px; resize: vertical; font-family: inherit; }
   input:focus, textarea:focus { outline: 2px solid var(--marca); border-color: var(--marca); }
   .falta { border-color: var(--error) !important; background: #fff7f7 !important; }
   .fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -82,7 +85,7 @@
   .chico { font-size: 14px; color: var(--gris); }
   #listaSinSenal { margin: 0 0 10px; color: var(--ok); }
   #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: #222; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 16px; max-width: 90%;
+    background: #222; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 16px; width: max-content; max-width: 90%;
     display: none; z-index: 40; text-align: center; }
   .capa { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(0,0,0,.5);
     display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -95,6 +98,66 @@
   #campoWA { margin-top: 8px; }
   .enlace { border: 0; background: none; color: var(--marca); font-size: inherit; padding: 0; text-decoration: underline; }
   #historial .item div.botones { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  /* 1.7: extras, "No se pudo entregar" y sus paneles (las casillas marcadas llevan la clase "si", la pone el código) */
+  #bloqueRecibe > label:first-child, #bloqueFirma > label:first-child { margin-top: 12px; }
+  .extras { display: flex; gap: 8px; }
+  .chip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0;
+    border: 1.5px solid var(--borde); background: #fff; border-radius: 12px; min-height: 52px; padding: 6px 8px;
+    font-weight: 600; font-size: 17px; }
+  .chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip input { width: 22px; height: 22px; margin: 0; accent-color: var(--marca); flex: none; }
+  .chip.si { border-color: var(--marca); background: #fff0f0; color: var(--marca-osc); }
+  .chip.nose { margin-top: 10px; }
+  .chip.nose input { accent-color: var(--error); }
+  .chip.nose.si { border-color: var(--error); background: #fdeaea; color: #8a1010; }
+  .panel { margin-top: 10px; border-left: 4px solid var(--marca); background: #fff6f6; border-radius: 0 12px 12px 0;
+    padding: 10px 12px 12px; }
+  .panel .t { font-size: 15px; font-weight: 700; color: #6d1414; margin: 0 0 8px; }
+  .mins { display: flex; gap: 6px; }
+  .min { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0; border: 1.5px solid var(--borde); background: #fff;
+    color: var(--texto); border-radius: 10px; font-size: 17px; font-weight: 700; }
+  .min.si { background: var(--marca); border-color: var(--marca); color: #fff; }
+  .mins input { flex: 1.5 1 0; min-width: 0; width: auto; min-height: 46px; padding: 0 4px; text-align: center;
+    font-size: 17px; font-weight: 700; border: 1.5px solid var(--borde); border-radius: 10px; }
+  .mins input::placeholder { color: #9a9aa0; font-weight: 400; font-size: 15px; }
+  .mins input.si { border-color: var(--marca); color: var(--marca-osc); }
+  .importe { display: flex; align-items: center; border: 1px solid var(--borde); border-radius: 12px; background: #fff;
+    padding: 0 12px; min-height: 54px; }
+  .importe:focus-within { border-color: var(--marca); box-shadow: 0 0 0 1px var(--marca); }
+  .importe b { flex: none; font-size: 24px; margin-right: 8px; color: var(--gris); }
+  .importe input { flex: 1 1 0; min-width: 0; width: auto; border: 0; border-radius: 0; padding: 8px 0; background: transparent;
+    font-size: 26px; font-weight: 800; letter-spacing: .5px; }
+  .importe input:focus { outline: 0; }
+  .importe input::placeholder { font-size: 18px; font-weight: 400; letter-spacing: 0; color: #9a9aa0; }
+  #ayudaImporte { margin: 6px 0 0; }
+  .monedas { display: flex; gap: 8px; margin-top: 8px; }
+  .moneda { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0;
+    border: 1.5px solid var(--borde); border-radius: 12px; min-height: 46px; background: #fff; font-weight: 600; font-size: 17px; }
+  .moneda input { width: 20px; height: 20px; margin: 0; accent-color: var(--marca); flex: none; }
+  .moneda.si { border-color: var(--marca); background: #fff0f0; }
+  .panel.no { border-left-color: var(--error); background: #fdf1f1; }
+  .op { display: flex; align-items: center; gap: 10px; margin: 0; min-height: 44px; font-weight: 400; font-size: 17px; }
+  .op input { width: 22px; height: 22px; margin: 0; accent-color: var(--error); flex: none; }
+  .op.si { font-weight: 700; color: #8a1010; }
+  .avisoNo { background: #fff; border: 1px solid #f1b0b0; color: #7a1010; border-radius: 12px; padding: 10px 12px;
+    font-size: 16px; margin-top: 8px; line-height: 1.35; }
+  .resaltado { border-color: var(--marca) !important; box-shadow: inset 0 0 0 1px var(--marca); color: var(--marca-osc) !important; }
+  .grande.no { background: #8a1010; }
+  .grande.no:active { background: #6d0c0c; }
+  /* teléfonos angostos: las tres casillas de extras siguen en una fila */
+  @media (max-width: 400px) {
+    .extras { gap: 6px; }
+    .chip { gap: 6px; padding: 6px 4px; font-size: 16px; }
+    .chip input { width: 20px; height: 20px; }
+    .panel { padding: 10px 10px 12px; }
+    .mins { gap: 4px; }
+    .importe input { letter-spacing: 0; }
+  }
+  @media (max-width: 340px) {
+    .chip { flex-direction: column; gap: 2px; padding: 5px 2px; }
+    .chip.nose { flex-direction: row; gap: 8px; }
+    .importe input { font-size: 20px; }
+  }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -136,7 +199,7 @@
       <input id="campoWA" class="oculto" type="tel" inputmode="tel" autocomplete="off" maxlength="25" placeholder="Ej.: 11 2345-6789 (sin el 0 ni el 15)">
       <label class="opcion"><input type="radio" name="destinoWA" value="elegir"><span>Elegir a quién cada vez (como antes)</span></label>
       <p class="chico">Directo: se abre ese chat con los datos del voucher y solo tocás Enviar. Si en vez del chat aparece una
-        página de WhatsApp, tocá ahí el botón verde. Va el texto; la imagen con la firma y las fotos llega sola a la oficina.
+        página de WhatsApp, tocá ahí el botón verde. Va el texto; la imagen (con la firma y las fotos, si hay) llega sola a la oficina.
         Para mandar la imagen por WhatsApp, elegí «Elegir a quién cada vez» o tocá «Imagen» en «Últimos vouchers».</p>
       <button id="probarWA" class="boton oculto" type="button">Probar: abrir ese chat</button>
     </div>
@@ -147,22 +210,63 @@
 
   <form id="formulario" class="tarjeta" autocomplete="off" novalidate>
     <label for="campoCliente">Cliente o empresa</label>
-    <input id="campoCliente" type="text" list="listaClientes" maxlength="300" placeholder="Ej.: Estudio Pérez">
+    <input id="campoCliente" type="text" list="listaClientes" maxlength="300" placeholder="Ej.: Estudio Pérez" enterkeyhint="next">
     <datalist id="listaClientes"></datalist>
 
     <label for="campoDireccion">Dirección de entrega</label>
-    <input id="campoDireccion" type="text" maxlength="300" placeholder="Calle, número, piso">
+    <input id="campoDireccion" type="text" maxlength="300" placeholder="Calle, número, piso" enterkeyhint="next">
 
-    <label for="campoRecibe">Quién recibe (nombre y apellido)</label>
-    <input id="campoRecibe" type="text" maxlength="200" placeholder="Ej.: María Gómez">
+    <!-- extras: se marcan solo si hubo (la app solo anota: no calcula plata) -->
+    <label>Extras <span class="opcional">(marcá solo si hubo)</span></label>
+    <div class="extras">
+      <label class="chip"><input id="campoVuelta" type="checkbox"><span>Vuelta</span></label>
+      <label class="chip"><input id="campoDemora" type="checkbox"><span>Demora</span></label>
+      <label class="chip"><input id="campoValores" type="checkbox"><span>Valores</span></label>
+    </div>
+    <div id="panelDemora" class="panel oculto">
+      <div class="t">⏱ Minutos de demora</div>
+      <div class="mins">
+        <button class="min" type="button" data-min="15">15</button>
+        <button class="min" type="button" data-min="20">20</button>
+        <button class="min" type="button" data-min="30">30</button>
+        <button class="min" type="button" data-min="45">45</button>
+        <button class="min" type="button" data-min="60">60</button>
+        <input id="campoMinutos" type="tel" inputmode="numeric" maxlength="4" placeholder="otro" aria-label="Otros minutos de demora" enterkeyhint="next">
+      </div>
+    </div>
+    <div id="panelValores" class="panel oculto">
+      <div class="t">💰 Traslado de valores: cuánto lleva</div>
+      <div class="importe"><b id="simboloMoneda">$</b>
+        <input id="campoImporte" type="tel" inputmode="numeric" maxlength="30" placeholder="Solo números" aria-label="Cuánto lleva" enterkeyhint="next"></div>
+      <p id="ayudaImporte" class="chico oculto">Los centavos no se anotan</p>
+      <div class="monedas">
+        <label class="moneda si"><input type="radio" name="moneda" value="ARS" checked><span>Pesos</span></label>
+        <label class="moneda"><input type="radio" name="moneda" value="USD"><span>Dólares</span></label>
+      </div>
+    </div>
 
-    <label for="campoDni">DNI de quien recibe <span class="opcional">(si quiere darlo)</span></label>
-    <input id="campoDni" type="tel" inputmode="numeric" maxlength="20" placeholder="Solo números">
+    <!-- no se pudo entregar: va como NO ENTREGADO, sin quién recibe ni firma, con el motivo y la foto del lugar -->
+    <label class="chip nose"><input id="campoNoEntregado" type="checkbox"><span>No se pudo entregar</span></label>
+    <div id="panelNoEntregado" class="panel no oculto">
+      <div class="t">¿Por qué?</div>
+      <label class="op"><input type="radio" name="motivo" value="nadie"><span>No había nadie</span></label>
+      <label class="op"><input type="radio" name="motivo" value="direccion"><span>La dirección no existe</span></label>
+      <label class="op"><input type="radio" name="motivo" value="otro"><span>Otro motivo <span class="opcional">(contalo en Observaciones)</span></span></label>
+      <div class="avisoNo">Va como <b>NO ENTREGADO</b>, sin firma. Sacale una foto al lugar (la puerta, el número): le llega al cliente con el voucher.</div>
+    </div>
+
+    <div id="bloqueRecibe">
+      <label for="campoRecibe">Quién recibe <span class="opcional">(opcional)</span></label>
+      <input id="campoRecibe" type="text" maxlength="200" placeholder="Ej.: María Gómez" enterkeyhint="next">
+
+      <label for="campoDni">DNI de quien recibe <span class="opcional">(si quiere darlo)</span></label>
+      <input id="campoDni" type="tel" inputmode="numeric" maxlength="20" placeholder="Solo números" enterkeyhint="next">
+    </div>
 
     <label for="campoObs">Observaciones <span class="opcional">(opcional)</span></label>
     <textarea id="campoObs" maxlength="2000" placeholder="Ej.: dejado en portería, sobre cerrado"></textarea>
 
-    <label>Fotos de la entrega <span class="opcional">(opcional, hasta 3)</span></label>
+    <label id="etiquetaFotos">Fotos de la entrega <span class="opcional">(opcional, hasta 3)</span></label>
     <div class="fila">
       <button id="botonFoto" class="boton" type="button">📷 Sacar foto</button>
       <button id="botonGaleria" class="boton" type="button">🖼️ Adjuntar de la galería</button>
@@ -177,22 +281,24 @@
       <button id="reintentarUbicacion" class="boton oculto" type="button">Reintentar</button>
     </div>
 
-    <label>Firma de quien recibe</label>
-    <div id="firmaCaja">
-      <canvas id="firma"></canvas>
-      <div id="firmaGuia"></div>
-      <div id="firmaTexto">Firmá acá con el dedo</div>
+    <div id="bloqueFirma">
+      <label>Firma de quien recibe <span class="opcional">(opcional)</span></label>
+      <div id="firmaCaja">
+        <canvas id="firma"></canvas>
+        <div id="firmaGuia"></div>
+        <div id="firmaTexto">Firmá acá con el dedo</div>
+      </div>
+      <div class="fila" style="margin-top:8px">
+        <button id="deshacerTrazo" class="boton" type="button">↩️ Deshacer trazo</button>
+        <button id="borrarFirma" class="boton" type="button">Borrar firma</button>
+      </div>
+      <p class="chico">Al dar su nombre, su DNI o su firma, quien recibe acepta que Mensajería DN guarde estos datos (nombre, DNI si lo da, firma, fotos y ubicación)
+        solo como comprobante de esta entrega, también en servidores fuera del país. Para pedir verlos, corregirlos o borrarlos:
+        mensajeriaenmotodn.com.ar</p>
     </div>
-    <div class="fila" style="margin-top:8px">
-      <button id="deshacerTrazo" class="boton" type="button">↩️ Deshacer trazo</button>
-      <button id="borrarFirma" class="boton" type="button">Borrar firma</button>
-    </div>
-    <p class="chico">Al firmar, quien recibe acepta que Mensajería DN guarde estos datos (nombre, DNI si lo da, firma, fotos y ubicación)
-      solo como comprobante de esta entrega, también en servidores fuera del país. Para pedir verlos, corregirlos o borrarlos:
-      mensajeriaenmotodn.com.ar</p>
 
     <button id="botonEnviar" class="grande" type="submit">📤 Generar y mandar por WhatsApp</button>
-    <p class="chico"><span id="explicaEnviar">Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.</span>
+    <p class="chico"><span id="explicaEnviar">Se genera una imagen con todos los datos (y la firma, si firmó), y se abre WhatsApp para elegir a quién mandarla.</span>
       <button id="cambiarDestino" class="enlace" type="button">Cambiar a quién</button></p>
     <button id="botonOtro" class="boton oculto" type="button" style="width:100%">🆕 Empezar otro voucher</button>
   </form>
@@ -202,7 +308,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.6</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.7</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -238,6 +344,26 @@
   function fotosDe(v) { return v.fotos && v.fotos.length ? v.fotos : (v.foto ? [v.foto] : []); }
   function copia(v) { var c = {}; for (var k in v) c[k] = v[k]; return c; }
   function sacarFotos(v) { if (fotosDe(v).length) { v.fotos = []; v.foto = null; v.sinFotos = true; } }
+  // Lo de la 1.7 en un voucher guardado, siempre completo: los de antes no lo tienen (entrega común, sin extras).
+  // Devuelve una copia (el guardado no se toca). Un NO ENTREGADO nunca lleva quién recibe, DNI ni firma.
+  var MOTIVOS = { nadie: 'No había nadie', direccion: 'La dirección no existe', otro: 'Otro motivo' };
+  var MAX_MINUTOS = 1440, MAX_CIFRAS_IMPORTE = 10, MAX_IMPORTE = 9999999999; // el importe: solo la parte entera, hasta 10 cifras
+  function entero(n, max) { n = Math.floor(Number(n)); return n > 0 && n <= max ? n : 0; }
+  function completo(v) {
+    var c = copia(v), no = v.resultado === 'no-entregado';
+    c.resultado = no ? 'no-entregado' : 'entregado';
+    c.motivo = no && MOTIVOS.hasOwnProperty(v.motivo) ? v.motivo : '';
+    c.recibe = no ? '' : String(v.recibe || '');
+    c.dni = no ? '' : String(v.dni || '');
+    c.trazos = !no && Array.isArray(v.trazos) ? v.trazos : [];
+    c.vuelta = v.vuelta === true; c.demora = v.demora === true; c.valores = v.valores === true;
+    c.minutos = c.demora ? entero(v.minutos, MAX_MINUTOS) : 0; // 0: sin dato
+    c.importe = c.valores ? entero(v.importe, MAX_IMPORTE) : 0;
+    c.moneda = c.valores ? (v.moneda === 'USD' ? 'USD' : 'ARS') : '';
+    return c;
+  }
+  function motivoTexto(x) { return MOTIVOS.hasOwnProperty(x.motivo) ? MOTIVOS[x.motivo] : ''; }
+  function simboloDe(x) { return x.moneda === 'USD' ? 'US$' : '$'; }
   // Para no llenar el teléfono: los vouchers que ya salieron guardan las fotos solo si están entre los 3 últimos,
   // y se guardan los últimos 30. Los que no salieron quedan enteros y no se borran (salvo que el teléfono se quede sin lugar).
   // Se guardan copias: el voucher que se está mandando no se toca.
@@ -275,7 +401,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.6';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.7';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -382,18 +508,28 @@
     return o ? { numero: o.numero, aQuien: o.nombre ? 'a ' + o.nombre : 'a la oficina', deQuien: o.nombre ? 'de ' + o.nombre : 'de la oficina' } : null;
   }
   function etiquetaEnviar() {
+    if (modoNoEntregado()) return '📤 Mandar «No\u00a0entregado» por WhatsApp'; // «No entregado» nunca se corta en dos renglones
     var d = destinoWA();
     return d ? '📤 Mandar ' + d.aQuien + ' por WhatsApp' : '📤 Generar y mandar por WhatsApp';
   }
-  // El botón grande, la explicación de abajo y los botones de "Últimos vouchers", según a quién se manda.
-  function mostrarDestino() {
-    var d = destinoWA(), boton = $('botonEnviar');
+  // El botón grande y la explicación de abajo, según a quién se manda. Un NO ENTREGADO va siempre con la imagen,
+  // por "Compartir" (la foto le tiene que llegar al cliente): el cadete elige el chat.
+  function mostrarBoton() {
+    var d = destinoWA(), boton = $('botonEnviar'), no = modoNoEntregado();
     if (!boton.disabled) boton.textContent = etiquetaEnviar();
-    $('explicaEnviar').textContent = d
+    $('explicaEnviar').textContent = no
+      ? 'Se arma la imagen con la foto, el motivo, la hora y la ubicación, y se abre WhatsApp para elegir a quién mandarla' +
+        ' (al cliente o a la oficina).'
+      : d
       ? 'Se abre el chat ' + d.deQuien + ' en WhatsApp con los datos del voucher: solo tocás Enviar ➤' +
         ' (si aparece una página de WhatsApp, tocá ahí el botón verde).' +
-        (URL_OFICINA && leer(CLAVE_CODIGO, '') ? ' La imagen con la firma y las fotos llega sola a la oficina.' : '')
-      : 'Se genera una imagen con todos los datos y la firma, y se abre WhatsApp para elegir a quién mandarla.';
+        (URL_OFICINA && leer(CLAVE_CODIGO, '') ? ' La imagen del voucher (con la firma y las fotos, si hay) llega sola a la oficina.' : '')
+      : 'Se genera una imagen con todos los datos (y la firma, si firmó), y se abre WhatsApp para elegir a quién mandarla.';
+    $('cambiarDestino').classList.toggle('oculto', no);
+  }
+  // El botón grande, la explicación de abajo y los botones de "Últimos vouchers", según a quién se manda.
+  function mostrarDestino() {
+    mostrarBoton();
     mostrarHistorial();
   }
   // Lo que contesta la oficina en cada aviso: { numero, nombre } (el de la hoja "Ajustes") o null (sin número fijo).
@@ -588,22 +724,39 @@
   // (si llegan varias, la más precisa). Así, aunque se mande más tarde, nunca sale con la de otro lugar.
   var ubicacion = null, ubicacionFirma = null, pedidoUbicacion = 0, buscandoUbicacion = false, errorUbicacion = 0;
   var inicioFirma = 0, aspectoFirma = 0;
+  // "No se pudo entregar": el momento en que se marcó la casilla y su ubicación (aparte de los de la firma, que no se tocan)
+  var inicioVisita = 0, ubicacionVisita = null;
   var UBICACION_VALE_MS = 2 * 60 * 1000, UBICACION_ANTES_DE_FIRMAR_MS = 60 * 1000, UBICACION_REFRESCAR_MS = 30 * 1000;
   function ubicacionVigente() { return ubicacion && Date.now() - ubicacion.hora < UBICACION_VALE_MS ? ubicacion : null; }
+  function enLaVentana(u, inicio) {
+    return !!inicio && u.hora >= inicio - UBICACION_ANTES_DE_FIRMAR_MS && u.hora <= inicio + UBICACION_VALE_MS;
+  }
+  // La ubicación de la firma y la de la visita: de 1 minuto antes a 2 minutos después de empezar (la más precisa).
   function tomarParaLaFirma(u) {
-    if (!u || !inicioFirma) return;
-    if (u.hora < inicioFirma - UBICACION_ANTES_DE_FIRMAR_MS || u.hora > inicioFirma + UBICACION_VALE_MS) return;
-    if (!ubicacionFirma || u.precision <= ubicacionFirma.precision) { ubicacionFirma = u; guardarBorrador(); }
+    if (!u) return;
+    var cambio = false;
+    if (enLaVentana(u, inicioFirma) && (!ubicacionFirma || u.precision <= ubicacionFirma.precision)) { ubicacionFirma = u; cambio = true; }
+    if (enLaVentana(u, inicioVisita) && (!ubicacionVisita || u.precision <= ubicacionVisita.precision)) { ubicacionVisita = u; cambio = true; }
+    if (cambio) guardarBorrador();
   }
   function mostrarUbicacion() {
-    var est = $('estadoUbicacion'), boton = $('reintentarUbicacion'), u = inicioFirma ? ubicacionFirma : ubicacionVigente();
+    var est = $('estadoUbicacion'), boton = $('reintentarUbicacion');
+    // la que lleva el voucher: la de la visita (no se pudo entregar), la de la firma (si hay una de verdad) o la de ahora
+    var no = modoNoEntregado(), inicio = no ? inicioVisita : inicioFirma && hayFirma() ? inicioFirma : 0;
+    var u = !inicio ? ubicacionVigente() : no ? ubicacionVisita : ubicacionFirma;
     boton.classList.add('oculto');
     est.className = 'estado';
     if (!('geolocation' in navigator)) { est.textContent = 'Este teléfono no da la ubicación: el voucher sale sin ubicación.'; return; }
-    if (u) { est.className = 'estado ok'; est.textContent = '✔ ' + (inicioFirma ? 'Ubicación de la entrega' : 'Ubicación lista') + ' (±' + u.precision + ' m)'; return; }
+    if (u) {
+      est.className = 'estado ok';
+      est.textContent = '✔ ' + (!inicio ? 'Ubicación lista' : no ? 'Ubicación de la visita' : 'Ubicación de la entrega') + ' (±' + u.precision + ' m)';
+      return;
+    }
     if (buscandoUbicacion) { est.textContent = 'Buscando ubicación…'; return; }
-    if (inicioFirma && Date.now() > inicioFirma + UBICACION_VALE_MS) {
-      est.textContent = 'No se encontró la ubicación al firmar: el voucher sale sin ubicación.'; return;
+    if (inicio && Date.now() > inicio + UBICACION_VALE_MS) {
+      est.textContent = no ? 'No se encontró la ubicación de la visita: el voucher sale sin ubicación.'
+        : 'No se encontró la ubicación al firmar: el voucher sale sin ubicación.';
+      return;
     }
     if (errorUbicacion === 1) {
       est.textContent = esIphone
@@ -620,6 +773,7 @@
     if (!('geolocation' in navigator)) { mostrarUbicacion(); return; }
     var mio = ++pedidoUbicacion;
     buscandoUbicacion = true; mostrarUbicacion();
+    // la guardada vale hasta 25 s (el margen de refrescarUbicacion): con 30, la vuelta de cada 30 s recibía la misma de antes
     navigator.geolocation.getCurrentPosition(function (p) {
       if (mio !== pedidoUbicacion) return; // llegó tarde una búsqueda vieja: no pisa a la nueva
       buscandoUbicacion = false; errorUbicacion = 0;
@@ -632,11 +786,12 @@
       buscandoUbicacion = false;
       errorUbicacion = (err && err.code) || 2;
       mostrarUbicacion();
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: edadMaxima == null ? 30000 : edadMaxima });
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: edadMaxima == null ? UBICACION_REFRESCAR_MS - 5000 : edadMaxima });
   }
   function refrescarUbicacion(edadMaxima) {
     if (buscandoUbicacion || errorUbicacion === 1 || !leer(CLAVE_CADETE, '')) return;
-    if (edadMaxima == null && ubicacion && Date.now() - ubicacion.hora < UBICACION_REFRESCAR_MS) return;
+    // (5 s de margen: la vuelta de cada 30 s encuentra la anterior con un poco menos de 30 s y, sin margen, la saltearía)
+    if (edadMaxima == null && ubicacion && Date.now() - ubicacion.hora < UBICACION_REFRESCAR_MS - 5000) return;
     buscarUbicacion(edadMaxima);
   }
   $('reintentarUbicacion').addEventListener('click', function () { errorUbicacion = 0; buscarUbicacion(); });
@@ -682,11 +837,20 @@
     if (trazoActual && e.pointerId !== punteroActivo) return; // otro dedo o la palma mientras se firma: no cuenta
     try { lienzo.setPointerCapture(e.pointerId); } catch (x) {}
     punteroActivo = e.pointerId;
+    var r = lienzo.getBoundingClientRect();
     if (!trazos.length) {
-      // empieza una firma nueva: es otra entrega, con su hora, su forma y su ubicación
-      var r = lienzo.getBoundingClientRect();
+      // empieza una firma nueva: es otra entrega, con su hora, su forma y su ubicación. Salvo que esta misma entrega
+      // ya se haya intentado mandar sin firma (o como NO ENTREGADO) y no salió: sigue siendo la misma (así no queda
+      // repetida como "sin enviar" en la lista)
       inicioFirma = Date.now(); aspectoFirma = r.width && r.height ? r.width / r.height : 0;
-      idCarga = nuevaCarga(); ubicacionFirma = null; tomarParaLaFirma(ubicacionVigente());
+      var previo = leerVouchers().filter(function (x) { return x.carga === idCarga && !x.enviado; })[0];
+      if (!previo || (previo.trazos && previo.trazos.length) || previo.cliente !== campos.cliente.value.trim()) idCarga = nuevaCarga();
+      ubicacionFirma = null; tomarParaLaFirma(ubicacionVigente());
+    } else if (!hayFirma() && Date.now() - inicioFirma > 60000) {
+      // había solo una raya suelta (no es una firma) de hace más de un minuto: la firma de verdad empieza ahora,
+      // con su hora, su forma y su ubicación (es la misma entrega)
+      inicioFirma = Date.now(); aspectoFirma = r.width && r.height ? r.width / r.height : 0;
+      ubicacionFirma = null; tomarParaLaFirma(ubicacionVigente());
     }
     trazoActual = [punto(e)]; trazos.push(trazoActual);
     $('firmaCaja').classList.remove('falta');
@@ -706,7 +870,7 @@
   function terminarTrazo(e) {
     if (!trazoActual || (e && e.pointerId !== punteroActivo)) return;
     trazoActual = null; punteroActivo = null;
-    guardarBorrador(); mostrarOtro();
+    guardarBorrador(); mostrarOtro(); mostrarUbicacion(); // con la firma ya hecha, la ubicación pasa a ser la de la entrega
   }
   lienzo.addEventListener('pointerup', terminarTrazo);
   lienzo.addEventListener('pointercancel', terminarTrazo);
@@ -722,7 +886,7 @@
     trazos = []; trazoActual = null; punteroActivo = null; firmaVacia();
     redibujarFirma(); guardarBorrador(); mostrarUbicacion(); mostrarOtro();
   });
-  window.addEventListener('resize', ajustarFirma);
+  window.addEventListener('resize', function () { ajustarFirma(); ajustarImporte(); });
   function hayFirma() {
     var puntos = 0, minX = 1, maxX = 0;
     trazos.forEach(function (t) {
@@ -733,13 +897,172 @@
     return puntos >= 8 && maxX - minX >= 0.12;
   }
 
+  // ------------------------------------------------------------ extras y "No se pudo entregar"
+  // Nada de esto es obligatorio: demora sin minutos o valores sin importe valen igual ("Sí"), y el motivo también es opcional.
+  function elegido(nombre) { var r = $('formulario').querySelector('input[name="' + nombre + '"]:checked'); return r ? r.value : ''; }
+  function elegir(nombre, valor) {
+    Array.prototype.forEach.call($('formulario').querySelectorAll('input[name="' + nombre + '"]'), function (r) { r.checked = r.value === valor; });
+  }
+  function modoNoEntregado() { return $('campoNoEntregado').checked; }
+  // Solo las cifras, sin puntos ni ceros adelante: "1.500.000" → "1500000" (nunca parseFloat, que lo lee como 1,5).
+  function soloCifras(t, max) { return String(t == null ? '' : t).replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, max); }
+  // Los minutos, hasta 1440 (un día): si se pasa, la última cifra no entra. "0" (o solo ceros) es sin minutos.
+  function minutosValidos(t) { var d = soloCifras(t, 4); if (d === '0') d = ''; while (d && Number(d) > MAX_MINUTOS) d = d.slice(0, -1); return d; }
+  // Los minutos: o un botón elegido (15, 20, 30, 45, 60) con «otro» vacío, o lo escrito en «otro» (sin botón marcado).
+  var minutosBoton = '';
+  function minutosElegidos() { return minutosBoton || minutosValidos($('campoMinutos').value); }
+  // Los del borrador: si son los de un botón, ese botón (y «otro» vacío); si no, en «otro».
+  function ponerMinutos(m) {
+    m = minutosValidos(m);
+    var hayBoton = !!m && !!document.querySelector('#panelDemora .min[data-min="' + m + '"]');
+    minutosBoton = hayBoton ? m : '';
+    $('campoMinutos').value = hayBoton ? '' : m;
+  }
+  // El importe: solo la parte entera, hasta 10 cifras. Una coma con 0 a 2 cifras al final son centavos: se ven en el
+  // campo mientras se escriben, pero se anota solo la parte entera ("1.500,50" → 1500).
+  function importeEntero(t) {
+    var m = /^(.*),\d{0,2}\s*$/.exec(String(t == null ? '' : t));
+    return soloCifras(m ? m[1] : t, MAX_CIFRAS_IMPORTE);
+  }
+  // Cómo se ve en el campo: la parte entera con los puntos de los miles y, si hay coma, los centavos (hasta 2 cifras).
+  // Lo pegado: la coma con 3 cifras después es de miles ("US$ 2,000" → 2.000).
+  function importeParaVer(t, tecla) {
+    t = String(t == null ? '' : t);
+    var entera = t, centavos = null, i, m;
+    if (tecla) {
+      i = t.indexOf(',');
+      if (i >= 0) { entera = t.slice(0, i); centavos = t.slice(i + 1).replace(/\D/g, '').slice(0, 2); }
+    } else {
+      m = /^(.*),(\d{0,2})\s*$/.exec(t);
+      if (m) { entera = m[1]; centavos = m[2]; }
+    }
+    var e = soloCifras(entera, MAX_CIFRAS_IMPORTE);
+    return centavos === null ? dniConPuntos(e) : dniConPuntos(e || '0') + ',' + centavos;
+  }
+  // Con una tecla, lo que no entra: una cifra 11 en la parte entera, una tercera cifra de centavos u otra coma.
+  function importeNoEntra(t) {
+    var partes = String(t).split(',');
+    return partes.length > 2 || (partes.length === 2 && partes[1].replace(/\D/g, '').length > 2) ||
+      soloCifras(partes[0], 99).length > MAX_CIFRAS_IMPORTE;
+  }
+  // La posición del cursor que deja "der" cifras a su derecha (detrás de la misma cifra que antes de poner los puntos);
+  // si queda justo después de un punto, va antes del punto (así, borrar otra vez saca la cifra).
+  function posicionConCifras(t, der) {
+    var p = t.length, n = 0;
+    while (p > 0 && n < der) { p--; if (/\d/.test(t.charAt(p))) n++; }
+    if (p > 0 && t.charAt(p - 1) === '.') p--;
+    return p;
+  }
+  // Si el importe no entra en el campo (teléfono angosto, número largo), la letra se achica hasta que entre.
+  function ajustarImporte() {
+    var c = $('campoImporte');
+    c.style.fontSize = '';
+    if (!c.value || !c.clientWidth) return;
+    var tam = parseFloat(window.getComputedStyle(c).fontSize) || 26;
+    while (c.scrollWidth > c.clientWidth && tam > 14) { tam--; c.style.fontSize = tam + 'px'; }
+  }
+  // Con coma en el campo, abajo dice que los centavos no se anotan.
+  function pintarAyudaImporte() { $('ayudaImporte').classList.toggle('oculto', $('campoImporte').value.indexOf(',') < 0); }
+  // Las casillas y opciones marcadas se resaltan (el rótulo que las tiene lleva la clase "si").
+  function pintarMarcadas() {
+    Array.prototype.forEach.call($('formulario').querySelectorAll('.chip input, .moneda input, .op input'), function (i) {
+      i.parentNode.classList.toggle('si', i.checked);
+    });
+  }
+  // El botón de minutos elegido, resaltado; «otro», resaltado si tiene algo escrito.
+  function pintarMinutos() {
+    Array.prototype.forEach.call(document.querySelectorAll('#panelDemora .min'), function (b) {
+      var si = !!minutosBoton && b.getAttribute('data-min') === minutosBoton;
+      b.classList.toggle('si', si); b.setAttribute('aria-pressed', si ? 'true' : 'false');
+    });
+    $('campoMinutos').classList.toggle('si', !!$('campoMinutos').value);
+  }
+  function pintarExtras() {
+    pintarMarcadas(); pintarMinutos();
+    $('panelDemora').classList.toggle('oculto', !$('campoDemora').checked);
+    $('panelValores').classList.toggle('oculto', !$('campoValores').checked);
+    $('simboloMoneda').textContent = elegido('moneda') === 'USD' ? 'US$' : '$';
+    pintarAyudaImporte(); ajustarImporte();
+  }
+  // "No se pudo entregar": muestra el motivo y esconde quién recibe, el DNI y la firma (no los borra: si se desmarca,
+  // vuelven), las fotos pasan a ser del lugar y el botón grande manda el NO ENTREGADO con la imagen.
+  function pintarModo() {
+    var no = modoNoEntregado();
+    pintarMarcadas();
+    $('panelNoEntregado').classList.toggle('oculto', !no);
+    $('bloqueRecibe').classList.toggle('oculto', no);
+    $('bloqueFirma').classList.toggle('oculto', no);
+    $('etiquetaFotos').innerHTML = no ? 'Foto del lugar <span class="opcional">(hasta 3)</span>'
+      : 'Fotos de la entrega <span class="opcional">(opcional, hasta 3)</span>';
+    $('botonFoto').classList.toggle('resaltado', no);
+    $('botonEnviar').classList.toggle('no', no);
+    campos.obs.placeholder = no ? 'Ej.: toqué el timbre 3 veces' : 'Ej.: dejado en portería, sobre cerrado';
+    mostrarBoton(); mostrarUbicacion();
+    if (!no) ajustarFirma(); // la firma se ve de nuevo: el recuadro toma su tamaño y se redibuja
+  }
+  ['campoVuelta', 'campoDemora', 'campoValores'].forEach(function (id) { $(id).addEventListener('change', pintarExtras); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="moneda"]'), function (r) { r.addEventListener('change', pintarExtras); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="motivo"]'), function (r) { r.addEventListener('change', pintarMarcadas); });
+  Array.prototype.forEach.call(document.querySelectorAll('#panelDemora .min'), function (b) {
+    b.addEventListener('click', function () {
+      var m = b.getAttribute('data-min');
+      minutosBoton = minutosBoton === m ? '' : m; // tocar el que ya estaba elegido lo saca
+      $('campoMinutos').value = ''; // con un botón elegido, «otro» queda vacío
+      pintarMinutos(); guardarBorrador(); mostrarOtro();
+    });
+  });
+  // lo escrito o pegado en «otro» saca la marca de los botones y vale eso
+  $('campoMinutos').addEventListener('input', function () {
+    var d = minutosValidos(this.value);
+    if (this.value !== d) this.value = d;
+    minutosBoton = '';
+    pintarMinutos();
+  });
+  // el importe: solo cifras, con los puntos de los miles mientras se escribe (1.500.000); con coma, los centavos se
+  // ven pero no se anotan. El cursor queda donde estaba (detrás de la misma cifra).
+  var importeAntes = '';
+  $('campoImporte').addEventListener('input', function (e) {
+    var v = this.value, fin = typeof this.selectionEnd === 'number' ? this.selectionEnd : v.length;
+    var tipo = (e && e.inputType) || '';
+    // una sola tecla: lo de antes con un carácter más, justo antes del cursor
+    var tecla = tipo.indexOf('insertFrom') !== 0 && fin >= 1 && v.length === importeAntes.length + 1 &&
+      v.slice(0, fin - 1) + v.slice(fin) === importeAntes;
+    if (tecla && importeNoEntra(v)) {
+      this.value = importeAntes; // no entra: queda como estaba, con el cursor en su lugar
+      try { this.setSelectionRange(fin - 1, fin - 1); } catch (x) {}
+      return;
+    }
+    // con el cursor en la parte entera (antes de la coma de los centavos, que es la última), se cuentan y se ubican
+    // solo las cifras de la parte entera (si no, el cursor saltaba detrás de la coma)
+    var t = importeParaVer(v, tecla), coma = v.lastIndexOf(','), tc = t.indexOf(',');
+    var enEntera = coma >= 0 && fin <= coma && tc >= 0;
+    var der = (enEntera ? v.slice(fin, coma) : v.slice(fin)).replace(/\D/g, '').length;
+    if (v !== t) {
+      this.value = t;
+      var p = enEntera ? posicionConCifras(t.slice(0, tc), der) : posicionConCifras(t, der);
+      try { this.setSelectionRange(p, p); } catch (x) {}
+    }
+    importeAntes = t;
+    pintarAyudaImporte(); ajustarImporte();
+  });
+  $('campoNoEntregado').addEventListener('change', function () {
+    if (this.checked) {
+      // la hora, el número y la ubicación del voucher son los de este momento (como con el primer trazo de la firma)
+      inicioVisita = Date.now(); ubicacionVisita = null;
+      tomarParaLaFirma(ubicacionVigente()); refrescarUbicacion(5000);
+    } else { inicioVisita = 0; ubicacionVisita = null; }
+    pintarModo(); guardarBorrador(); mostrarOtro();
+  });
+
   // ------------------------------------------------------------ borrador: lo que se está cargando
   // Se guarda mientras se completa. Si Android cierra la app (pasa a veces al abrir la cámara), al volver se recupera.
   var idCarga = nuevaCarga(), relojBorrador = null;
   function nuevaCarga() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function hayAlgoCargado() {
     return !!(campos.cliente.value || campos.direccion.value || campos.recibe.value || campos.dni.value || campos.obs.value ||
-      trazos.length || fotos.length || fotosCargando);
+      trazos.length || fotos.length || fotosCargando ||
+      $('campoVuelta').checked || $('campoDemora').checked || $('campoValores').checked || minutosBoton || $('campoMinutos').value ||
+      $('campoImporte').value || modoNoEntregado() || elegido('motivo'));
   }
   function mostrarOtro() { $('botonOtro').classList.toggle('oculto', !hayAlgoCargado()); }
   function guardarBorradorYa() {
@@ -747,7 +1070,10 @@
     if (!hayAlgoCargado()) { borrar(CLAVE_BORRADOR); return; }
     var b = { carga: idCarga, hora: Date.now(), cliente: campos.cliente.value, direccion: campos.direccion.value,
               recibe: campos.recibe.value, dni: campos.dni.value, obs: campos.obs.value,
-              trazos: trazos, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma, fotos: fotos };
+              trazos: trazos, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma, fotos: fotos,
+              vuelta: $('campoVuelta').checked, demora: $('campoDemora').checked, minutos: minutosElegidos(),
+              valores: $('campoValores').checked, importe: importeEntero($('campoImporte').value), moneda: elegido('moneda'),
+              noEntregado: modoNoEntregado(), motivo: elegido('motivo'), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita };
     if (!guardar(CLAVE_BORRADOR, b)) { b.fotos = []; guardar(CLAVE_BORRADOR, b); }
   }
   function guardarBorrador() { clearTimeout(relojBorrador); relojBorrador = setTimeout(guardarBorradorYa, 400); }
@@ -763,10 +1089,22 @@
     ubicacionFirma = b.ubicacionFirma && typeof b.ubicacionFirma.lat === 'number' ? b.ubicacionFirma : null;
     fotos = Array.isArray(b.fotos) ? b.fotos.slice(0, MAX_FOTOS) : [];
     if (b.carga) idCarga = b.carga;
+    // lo de la 1.7 (un borrador de antes no lo tiene: entrega común, sin extras)
+    $('campoVuelta').checked = b.vuelta === true; $('campoDemora').checked = b.demora === true; $('campoValores').checked = b.valores === true;
+    ponerMinutos(b.minutos);
+    $('campoImporte').value = importeAntes = dniConPuntos(importeEntero(b.importe));
+    elegir('moneda', b.moneda === 'USD' ? 'USD' : 'ARS');
+    $('campoNoEntregado').checked = b.noEntregado === true;
+    elegir('motivo', MOTIVOS.hasOwnProperty(b.motivo) ? b.motivo : '');
+    inicioVisita = b.noEntregado === true ? Number(b.inicioVisita) || 0 : 0;
+    ubicacionVisita = inicioVisita && b.ubicacionVisita && typeof b.ubicacionVisita.lat === 'number' ? b.ubicacionVisita : null;
+    pintarExtras(); pintarModo();
     mostrarFotos(); redibujarFirma();
     aviso('Se recuperó lo que estabas cargando');
   }
   $('formulario').addEventListener('input', function () { guardarBorrador(); mostrarOtro(); });
+  // las casillas y las opciones (en algunos teléfonos no avisan con "input")
+  $('formulario').addEventListener('change', function () { guardarBorrador(); mostrarOtro(); });
   window.addEventListener('pagehide', function () { if (relojBorrador) guardarBorradorYa(); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') { if (relojBorrador) guardarBorradorYa(); }
@@ -839,8 +1177,10 @@
     c.restore();
   }
 
-  // Arma la imagen (JPG) con todos los datos, la firma y las fotos.
+  // Arma la imagen (JPG) con todos los datos, los extras, la firma (si hay) y las fotos.
+  // NO ENTREGADO: otro título y una franja roja con el motivo, sin quién recibe ni firma.
   function armarImagen(v) {
+    var x = completo(v), no = x.resultado === 'no-entregado', conFirma = x.trazos.length > 0, motivo = motivoTexto(x);
     var cargas = fotosDe(v).map(function (src) { return cargarImagen(src).catch(function () { return null; }); });
     cargas.unshift(cargarImagen('icono-512.png').catch(function () { return null; })); // el logo de DN
     return Promise.all(cargas).then(function (cargadas) {
@@ -848,15 +1188,22 @@
       var fotosV = cargadas.filter(Boolean);
       var ANCHO = 1080, M = 60, ANCHO_TEXTO = ANCHO - 2 * M;
       var filas = [
-        ['N° de voucher', v.id], ['Fecha y hora de la firma', v.fechaTexto], ['Cliente o empresa', v.cliente],
-        ['Dirección de entrega', v.direccion], ['Recibió', v.recibe]
+        ['N° de voucher', x.id], [conFirma ? 'Fecha y hora de la firma' : 'Fecha y hora', x.fechaTexto],
+        ['Cliente o empresa', x.cliente], ['Dirección de entrega', x.direccion]
       ];
-      if (v.dni) filas.push(['DNI', dniConPuntos(v.dni)]);
-      filas.push(['Cadete', v.cadete]);
-      if (v.lat != null) filas.push(['Ubicación (GPS)', v.lat.toFixed(6) + ', ' + v.lng.toFixed(6) + '  (±' + v.precision + ' m)']);
-      if (v.obs) filas.push(['Observaciones', v.obs]);
-      if (v.generadoTexto) filas.push(['Generado', v.generadoTexto]);
-      if (v.sinFotos) filas.push(['Fotos', 'Se borraron de este teléfono para hacer lugar']);
+      // los extras van juntos, en un recuadro gris con una raya roja (solo los que se marcaron)
+      var extras = [];
+      if (x.vuelta) extras.push(['Vuelta', 'Sí']);
+      if (x.demora) extras.push(['Demora', x.minutos ? x.minutos + (x.minutos === 1 ? ' minuto' : ' minutos') : 'Sí']);
+      if (x.valores) extras.push(['Traslado de valores', x.importe ? simboloDe(x) + ' ' + dniConPuntos(x.importe) : 'Sí']);
+      var despues = [];
+      if (x.recibe) despues.push(['Recibió', x.recibe]);
+      if (x.dni) despues.push([x.recibe ? 'DNI' : 'DNI de quien recibió', dniConPuntos(x.dni)]);
+      despues.push(['Cadete', x.cadete]);
+      if (x.lat != null) despues.push(['Ubicación (GPS)', x.lat.toFixed(6) + ', ' + x.lng.toFixed(6) + '  (±' + x.precision + ' m)']);
+      if (x.obs) despues.push(['Observaciones', x.obs]);
+      if (x.generadoTexto) despues.push(['Generado', x.generadoTexto]);
+      if (x.sinFotos) despues.push(['Fotos', 'Se borraron de este teléfono para hacer lugar']);
 
       function trabajar(c, dibujar) {
         var y = 0;
@@ -867,36 +1214,73 @@
           var xTexto = M;
           if (logo) { c.drawImage(logo, M - 12, 13, 144, 144); xTexto = M + 150; }
           c.fillStyle = '#ffffff'; c.font = 'bold 54px system-ui, sans-serif'; c.textBaseline = 'top';
-          c.fillText('Voucher de entrega', xTexto, 34);
+          c.fillText(no ? 'No se pudo entregar' : 'Voucher de entrega', xTexto, 34);
           c.fillStyle = '#d0d0d4'; c.font = '32px system-ui, sans-serif'; c.fillText('DN Mensajería Empresarial', xTexto, 104);
         }
         y = 210;
-        filas.forEach(function (f) {
+        // NO ENTREGADO: la franja roja, con el motivo bien grande (sin motivo, solo "NO ENTREGADO")
+        if (no) {
+          var altoFranja = motivo ? 104 : 76;
+          if (dibujar) {
+            c.fillStyle = '#c62828'; c.fillRect(M, y, ANCHO_TEXTO, altoFranja);
+            c.fillStyle = '#ffffff';
+            if (motivo) {
+              c.font = '26px system-ui, sans-serif'; c.fillText('NO ENTREGADO · Motivo', M + 28, y + 14, ANCHO_TEXTO - 56);
+              c.font = 'bold 42px system-ui, sans-serif'; c.fillText(motivo, M + 28, y + 48, ANCHO_TEXTO - 56);
+            } else {
+              c.font = 'bold 42px system-ui, sans-serif'; c.fillText('NO ENTREGADO', M + 28, y + 17, ANCHO_TEXTO - 56);
+            }
+          }
+          y += altoFranja + 30;
+        }
+        function fila(f, x0, ancho) {
           c.font = '26px system-ui, sans-serif';
-          if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText(f[0], M, y); }
+          if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText(f[0], x0, y); }
           y += 36;
           c.font = 'bold 36px system-ui, sans-serif';
-          var renglones = cortarRenglones(c, f[1], ANCHO_TEXTO);
-          renglones.forEach(function (r) { if (dibujar) { c.fillStyle = '#1d1d1f'; c.fillText(r, M, y); } y += 46; });
+          var renglones = cortarRenglones(c, f[1], ancho);
+          renglones.forEach(function (r) { if (dibujar) { c.fillStyle = '#1d1d1f'; c.fillText(r, x0, y); } y += 46; });
           y += 18;
-        });
-        // firma
-        c.font = '26px system-ui, sans-serif';
-        if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText('Firma de quien recibe', M, y); }
-        y += 40;
-        var cajaAlto = 380;
-        if (dibujar) {
-          c.strokeStyle = '#d6d6db'; c.lineWidth = 3; c.strokeRect(M, y, ANCHO_TEXTO, cajaAlto);
-          dibujarFirmaEnCaja(c, M, y, ANCHO_TEXTO, cajaAlto, 7, v.trazos, v.aspecto);
         }
-        y += cajaAlto + 14;
-        c.font = '28px system-ui, sans-serif';
-        if (dibujar) { c.fillStyle = '#1d1d1f'; c.fillText('Aclaración: ' + v.recibe, M, y); }
-        y += 54;
+        filas.forEach(function (f) { fila(f, M, ANCHO_TEXTO); });
+        if (extras.length) {
+          var arriba = y, altoCaja = 22;
+          c.font = 'bold 36px system-ui, sans-serif';
+          extras.forEach(function (f) { altoCaja += 36 + cortarRenglones(c, f[1], ANCHO_TEXTO - 48).length * 46 + 18; });
+          if (dibujar) {
+            c.fillStyle = '#f4f4f6'; c.fillRect(M, arriba, ANCHO_TEXTO, altoCaja);
+            c.fillStyle = '#d61113'; c.fillRect(M, arriba, 8, altoCaja);
+          }
+          y += 18;
+          extras.forEach(function (f) { fila(f, M + 32, ANCHO_TEXTO - 48); });
+          y = arriba + altoCaja + 26;
+        }
+        despues.forEach(function (f) { fila(f, M, ANCHO_TEXTO); });
+        // la firma, solo si hay (la aclaración, solo si se puso quién recibe)
+        if (conFirma) {
+          c.font = '26px system-ui, sans-serif';
+          if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText('Firma de quien recibe', M, y); }
+          y += 40;
+          var cajaAlto = 380;
+          if (dibujar) {
+            c.strokeStyle = '#d6d6db'; c.lineWidth = 3; c.strokeRect(M, y, ANCHO_TEXTO, cajaAlto);
+            dibujarFirmaEnCaja(c, M, y, ANCHO_TEXTO, cajaAlto, 7, x.trazos, x.aspecto);
+          }
+          y += cajaAlto + 14;
+          if (x.recibe) {
+            c.font = '28px system-ui, sans-serif';
+            if (dibujar) { c.fillStyle = '#1d1d1f'; c.fillText('Aclaración: ' + x.recibe, M, y, ANCHO_TEXTO); } // un nombre largo se angosta: no se sale
+            y += 54;
+          } else y += 16;
+        }
         // fotos: una sola, grande; dos o tres, en una fila (así la imagen no queda tan alta y WhatsApp no la achica de más)
         if (fotosV.length) {
           c.font = '26px system-ui, sans-serif';
-          if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText(fotosV.length > 1 ? 'Fotos de la entrega' : 'Foto de la entrega', M, y); }
+          if (dibujar) {
+            c.fillStyle = '#6b6b70';
+            c.fillText(no ? (fotosV.length > 1 ? 'Fotos del lugar' : 'Foto del lugar')
+              : (fotosV.length > 1 ? 'Fotos de la entrega' : 'Foto de la entrega'), M, y);
+          }
           y += 40;
           if (fotosV.length === 1) {
             var f1 = fotosV[0], k1 = Math.min(ANCHO_TEXTO / f1.naturalWidth, 900 / f1.naturalHeight);
@@ -931,26 +1315,39 @@
   }
 
   function textoResumen(v) {
-    var t = 'Voucher ' + v.id + '\nEntregado: ' + v.fechaTexto + '\nCliente: ' + v.cliente +
-      '\nDirección: ' + v.direccion + '\nRecibió: ' + v.recibe + (v.dni ? ' (DNI ' + dniConPuntos(v.dni) + ')' : '') +
-      '\nCadete: ' + v.cadete;
-    if (v.lat != null) t += '\nUbicación: https://maps.google.com/?q=' + v.lat.toFixed(6) + ',' + v.lng.toFixed(6);
-    if (v.obs) t += '\nObs.: ' + v.obs;
-    if (v.generadoTexto) t += '\nGenerado: ' + v.generadoTexto;
+    var x = completo(v), no = x.resultado === 'no-entregado', motivo = motivoTexto(x);
+    var t = 'Voucher ' + x.id + (no ? '\nNO ENTREGADO: ' : '\nEntregado: ') + x.fechaTexto + (motivo ? '\nMotivo: ' + motivo : '') +
+      '\nCliente: ' + x.cliente + '\nDirección: ' + x.direccion;
+    if (x.vuelta) t += '\nVuelta: sí';
+    if (x.demora) t += '\nDemora: ' + (x.minutos ? x.minutos + ' min' : 'sí');
+    if (x.valores) t += '\nTraslado de valores: ' + (x.importe ? simboloDe(x) + ' ' + dniConPuntos(x.importe) : 'sí');
+    if (x.recibe) t += '\nRecibió: ' + x.recibe + (x.dni ? ' (DNI ' + dniConPuntos(x.dni) + ')' : '');
+    else if (x.dni) t += '\nDNI de quien recibió: ' + dniConPuntos(x.dni);
+    t += '\nCadete: ' + x.cadete;
+    if (x.lat != null) t += '\nUbicación: https://maps.google.com/?q=' + x.lat.toFixed(6) + ',' + x.lng.toFixed(6);
+    if (x.obs) t += '\nObs.: ' + x.obs;
+    if (x.generadoTexto) t += '\nGenerado: ' + x.generadoTexto;
     return t;
   }
   // El texto que va directo al chat: el mismo, más dónde está la imagen. Viaja dentro de la dirección web de WhatsApp
-  // (si el teléfono abre la página de WhatsApp, la lee su servidor): por eso no lleva el DNI, que está en la imagen.
-  // Las observaciones muy largas van cortadas (enteras están en la imagen), sin partir un emoji al medio.
+  // (si el teléfono abre la página de WhatsApp, la lee su servidor): por eso no lleva el DNI ni el importe de los valores,
+  // que están en la imagen. Las observaciones muy largas van cortadas (enteras están en la imagen), sin partir un emoji al medio.
   function textoParaElChat(v) {
-    var c = copia(v), n = fotosDe(v).length, partes = ['Firma'];
+    var c = completo(v), n = fotosDe(v).length, partes = [];
+    if (c.trazos.length) partes.push('firma');
     if (n) partes.push(n + (n === 1 ? ' foto' : ' fotos'));
-    if (v.dni) partes.push('DNI');
-    c.dni = '';
+    if (c.dni) partes.push('DNI');
+    if (c.importe) partes.push('importe de los valores');
+    c.dni = ''; c.importe = 0; // queda "Traslado de valores: sí"
     if (c.obs && c.obs.length > 600) c.obs = c.obs.slice(0, 600).replace(/[\uD800-\uDBFF]$/, '') + '…';
-    var cuales = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1] : partes[0];
-    return textoResumen(c) + '\n' + cuales + ': en la imagen del voucher' +
-      (URL_OFICINA && leer(CLAVE_CODIGO, '') ? ' (llega sola a la planilla de vouchers de la oficina)' : '');
+    var oficina = URL_OFICINA && leer(CLAVE_CODIGO, ''), t = textoResumen(c);
+    if (partes.length) {
+      var ultima = partes[partes.length - 1]; // "y" antes de "importe" es "e"
+      var cuales = partes.length > 1 ? partes.slice(0, -1).join(', ') + (/^i/.test(ultima) ? ' e ' : ' y ') + ultima : ultima;
+      t += '\n' + cuales.charAt(0).toUpperCase() + cuales.slice(1) + ': en la imagen del voucher' +
+        (oficina ? ' (llega sola a la planilla de vouchers de la oficina)' : '');
+    } else if (oficina) t += '\nLa imagen del voucher llega sola a la planilla de vouchers de la oficina.';
+    return t;
   }
 
   // Manda la imagen por WhatsApp (en Android abre "Compartir" y se elige WhatsApp).
@@ -1002,7 +1399,7 @@
       var url = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-      window.open('https://wa.me/?text=' + encodeURIComponent(textoResumen(v)), '_blank');
+      window.open('https://wa.me/?text=' + encodeURIComponent(textoParaElChat(v)), '_blank'); // sin el DNI ni el importe (van en la imagen)
       return 'descargado';
     }, function (e) { generando = false; return Promise.reject(e); });
   }
@@ -1012,6 +1409,7 @@
       : 'No se pudo abrir WhatsApp. Quedó guardado abajo para reenviarlo.', 6000);
   }
   var AVISO_COMPARTIDO = 'Listo. Fijate en WhatsApp que haya salido (sin señal queda con el relojito y sale cuando vuelva).';
+  var AVISO_ELEGIR_CHAT = 'NO ENTREGADO: va con la imagen. Elegí en WhatsApp a quién mandarlo (al cliente o a la oficina).';
 
   // Directo al chat (número fijo): se abre ya, dentro del toque; la imagen se arma después y va a la oficina.
   // Si el teléfono no dejó abrir WhatsApp, pide un toque más sobre un enlace.
@@ -1021,7 +1419,9 @@
     if (abrirChat(url)) chatAbierto(v, d);
     else pedirToqueChat(url, d, function () { chatAbierto(v, d); });
   }
+  var ultimoChat = 0; // cuándo se abrió el chat directo (un segundo toque enseguida, ya con el formulario limpio, no cuenta)
   function chatAbierto(v, d) {
+    ultimoChat = Date.now();
     marcarEnviado(v.id);
     if (v.carga && v.carga === idCarga) limpiarFormulario();
     aviso('Se abrió el chat ' + d.deQuien + ': tocá Enviar ➤ en WhatsApp (sin señal queda con el relojito y sale cuando vuelva).', 6000);
@@ -1093,10 +1493,16 @@
       });
     });
   }
+  // Lo que viaja a la oficina. Desde la 1.7 también: resultado ('entregado' o 'no-entregado'), motivo ('', 'nadie',
+  // 'direccion' u 'otro'), vuelta, demora y valores (sí o no), minutos e importe (enteros; 0 = sin dato) y moneda
+  // ('ARS' o 'USD' si hubo valores). Un voucher guardado antes de la 1.7 va como entrega común, sin extras.
   function datosParaLaOficina(v) {
-    return { id: v.id, fecha: v.fecha, fechaTexto: v.fechaTexto, generado: v.generado, generadoTexto: v.generadoTexto || '',
-      cliente: v.cliente, direccion: v.direccion, recibe: v.recibe, dni: v.dni || '', obs: v.obs || '', cadete: v.cadete,
-      lat: v.lat, lng: v.lng, precision: v.precision, app: VERSION_APP };
+    var x = completo(v);
+    return { id: x.id, fecha: x.fecha, fechaTexto: x.fechaTexto, generado: x.generado, generadoTexto: x.generadoTexto || '',
+      cliente: x.cliente, direccion: x.direccion, recibe: x.recibe, dni: x.dni, obs: x.obs || '', cadete: x.cadete,
+      lat: x.lat, lng: x.lng, precision: x.precision, app: VERSION_APP,
+      resultado: x.resultado, motivo: x.motivo, vuelta: x.vuelta, demora: x.demora, minutos: x.minutos,
+      valores: x.valores, importe: x.importe, moneda: x.moneda };
   }
   // Guarda la copia en la cola. Si ese voucher ya estaba en la cola, no lo pisa (la imagen original queda).
   // Se guarda como texto (no como archivo): algunos iPhone fallan al guardar archivos en la cola.
@@ -1162,6 +1568,13 @@
             return false;
           }
           if (resp && resp.err === 'datos') { // la oficina no lo acepta así: no se insiste
+            // salvo un voucher sin quién recibe o un NO ENTREGADO: un programa de la oficina anterior a la 1.4 no los
+            // acepta todavía. Se sigue intentando (con la espera de siempre) durante 3 días desde el primer rechazo.
+            var dd = item.datos || {};
+            if (!String(dd.recibe || '').trim() || dd.resultado === 'no-entregado') {
+              if (!item.rechazo) item.rechazo = Date.now();
+              if (Date.now() - item.rechazo < 3 * 24 * 60 * 60 * 1000) return reintentarMasTarde(item).then(function () { return true; });
+            }
             return usarCola('readwrite', function (st) { return st.delete(item.id); })
               .then(function () { marcarCopia(item.id, 'rechazado'); subioAlgo = true; return true; });
           }
@@ -1292,33 +1705,62 @@
 
   // ------------------------------------------------------------ generar y mandar
   function marcarFalta(el, falta) { el.classList.toggle('falta', !!falta); }
+  // La tecla Enter ("Ir" o "Siguiente" del teclado) en un campo de una línea pasa al campo siguiente que se ve:
+  // nunca manda el voucher (en una casilla, no hace nada).
+  function seVe(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+  $('formulario').addEventListener('keydown', function (e) {
+    var t = e.target;
+    if ((e.key !== 'Enter' && e.keyCode !== 13) || !t || t.tagName !== 'INPUT') return;
+    e.preventDefault();
+    if (t.type !== 'text' && t.type !== 'tel') return;
+    var lista = Array.prototype.filter.call($('formulario').querySelectorAll('input[type=text], input[type=tel], textarea'), seVe);
+    var siguiente = lista[lista.indexOf(t) + 1];
+    if (siguiente) siguiente.focus(); else t.blur();
+  });
   $('formulario').addEventListener('submit', function (e) {
     e.preventDefault();
     var boton = $('botonEnviar');
     if (boton.disabled) return;
+    // un segundo toque enseguida de abrir el chat directo (el formulario ya quedó limpio): no es otro voucher
+    if (Date.now() - ultimoChat < 1500 && !campos.cliente.value.trim() && !campos.direccion.value.trim()) return;
     if (generando) { aviso('Esperá un segundo: se está armando la imagen del voucher anterior'); return; }
     if (fotosCargando) { aviso('Esperá un segundo: se está cargando la foto'); return; }
+    // obligatorios: solo el cliente y la dirección (lo demás, aunque esté marcado, no frena el voucher)
     var faltan = [];
-    ['cliente', 'direccion', 'recibe'].forEach(function (k) {
+    ['cliente', 'direccion'].forEach(function (k) {
       var vacio = !campos[k].value.trim(); marcarFalta(campos[k], vacio); if (vacio) faltan.push(campos[k]);
     });
-    var sinFirma = !hayFirma(); marcarFalta($('firmaCaja'), sinFirma);
-    if (faltan.length || sinFirma) {
-      aviso(sinFirma && !faltan.length ? 'Falta la firma de quien recibe' : 'Completá lo que está en rojo');
-      (faltan[0] || $('firmaCaja')).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (faltan.length) {
+      aviso('Completá lo que está en rojo');
+      faltan[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    // la fecha, la hora y la ubicación son las de la firma, aunque se mande más tarde
-    var cadete = leer(CLAVE_CADETE, ''), firmado = new Date(inicioFirma || Date.now()), ahora = new Date();
-    var caja = lienzo.getBoundingClientRect(), u = inicioFirma ? ubicacionFirma : ubicacionVigente();
+    // la fecha, la hora y la ubicación: las de la visita (no se pudo entregar) o las de la firma, aunque se mande más tarde;
+    // sin firma, las de este momento (una raya suelta no cuenta como firma y no sale en el voucher)
+    var no = modoNoEntregado(), conFirma = !no && hayFirma(), inicio = no ? inicioVisita : conFirma ? inicioFirma : 0;
+    // sin firma: si esta misma entrega ya se intentó mandar y no salió, va con el número, la hora y la ubicación de
+    // ese intento (salvo que aquel fuera un NO ENTREGADO o tuviera firma)
+    var previo = !no && !conFirma ? leerVouchers().filter(function (x) {
+      return x.carga === idCarga && !x.enviado && x.resultado !== 'no-entregado' && !(x.trazos && x.trazos.length);
+    })[0] : null;
+    if (previo && isNaN(new Date(previo.fecha).getTime())) previo = null;
+    var cadete = leer(CLAVE_CADETE, ''), firmado = new Date(previo ? previo.fecha : inicio || Date.now()), ahora = new Date();
+    var caja = lienzo.getBoundingClientRect();
+    var u = previo ? (previo.lat != null ? previo : null) : !inicio ? ubicacionVigente() : no ? ubicacionVisita : ubicacionFirma;
     var aspecto = aspectoFirma || (caja.width && caja.height ? caja.width / caja.height : 1.4);
+    var demora = $('campoDemora').checked, valores = $('campoValores').checked;
     var v = {
       id: numeroVoucher(firmado, cadete), fecha: firmado.toISOString(), fechaTexto: fechaTexto(firmado),
       generado: ahora.toISOString(), generadoTexto: ahora - firmado > 10 * 60 * 1000 ? fechaTexto(ahora) : '',
-      cliente: campos.cliente.value.trim(), direccion: campos.direccion.value.trim(), recibe: campos.recibe.value.trim(),
-      dni: campos.dni.value.replace(/\D/g, ''), obs: campos.obs.value.trim(), cadete: cadete,
+      resultado: no ? 'no-entregado' : 'entregado', motivo: no ? elegido('motivo') : '',
+      cliente: campos.cliente.value.trim(), direccion: campos.direccion.value.trim(),
+      recibe: no ? '' : campos.recibe.value.trim(), dni: no ? '' : campos.dni.value.replace(/\D/g, ''),
+      vuelta: $('campoVuelta').checked, demora: demora, minutos: demora ? Number(minutosElegidos()) || 0 : 0,
+      valores: valores, importe: valores ? Number(importeEntero($('campoImporte').value)) || 0 : 0,
+      moneda: valores ? (elegido('moneda') === 'USD' ? 'USD' : 'ARS') : '',
+      obs: campos.obs.value.trim(), cadete: cadete,
       lat: u ? u.lat : null, lng: u ? u.lng : null, precision: u ? u.precision : null,
-      trazos: trazos.map(function (t) { return t.map(function (p) { return [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]; }); }),
+      trazos: !conFirma ? [] : trazos.map(function (t) { return t.map(function (p) { return [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]; }); }),
       aspecto: Math.round(aspecto * 1000) / 1000, fotos: fotos.slice(), carga: idCarga, enviado: false
     };
     // se guarda antes de mandar: aunque WhatsApp falle, el voucher no se pierde
@@ -1328,10 +1770,12 @@
     recordarCliente(v.cliente);
     mostrarHistorial();
     var d = destinoWA();
-    if (d && navigator.onLine !== false) { mandarAlChat(v, d); return; } // directo al chat del número fijo
+    // NO ENTREGADO: siempre con la imagen, por "Compartir" (la foto le tiene que llegar al cliente): el cadete elige el chat
+    if (no) { if (d) aviso(AVISO_ELEGIR_CHAT, 8000); }
+    else if (d && navigator.onLine !== false) { mandarAlChat(v, d); return; } // directo al chat del número fijo
     // sin señal el chat directo puede no abrir (en algunos teléfonos pasa por una página de WhatsApp): va como antes,
     // con la imagen, y WhatsApp lo deja con el relojito hasta que vuelva la señal
-    if (d) aviso('Sin señal: elegí el chat ' + d.deQuien + ' en WhatsApp. Sale cuando vuelva la señal.', 8000);
+    else if (d) aviso('Sin señal: elegí el chat ' + d.deQuien + ' en WhatsApp. Sale cuando vuelva la señal.', 8000);
     boton.disabled = true; boton.textContent = 'Generando…';
     mandar(v).then(function (r) {
       if (r === 'compartido' || r === 'descargado') {
@@ -1351,6 +1795,11 @@
     ['cliente', 'direccion', 'recibe', 'dni', 'obs'].forEach(function (k) { campos[k].value = ''; marcarFalta(campos[k], false); });
     marcarFalta($('firmaCaja'), false);
     trazos = []; trazoActual = null; punteroActivo = null; firmaVacia(); redibujarFirma();
+    // lo de la 1.7, como recién abierta: sin extras, paneles cerrados, Pesos marcado y modo entrega
+    ['campoVuelta', 'campoDemora', 'campoValores', 'campoNoEntregado'].forEach(function (id) { $(id).checked = false; });
+    minutosBoton = ''; $('campoMinutos').value = ''; $('campoImporte').value = importeAntes = ''; elegir('moneda', 'ARS'); elegir('motivo', '');
+    inicioVisita = 0; ubicacionVisita = null;
+    pintarExtras(); pintarModo();
     fotos = []; fotosCargando = 0; tandaFotos++; mostrarFotos();
     idCarga = nuevaCarga();
     borrarBorrador();
@@ -1382,20 +1831,23 @@
       datos.appendChild(document.createElement('br'));
       var oficina = !URL_OFICINA || !v.copia ? '' : v.copia === 'subido' ? ' · ☁ en la oficina'
         : v.copia === 'rechazado' ? ' · ⚠ la oficina no lo aceptó' : ' · falta llegar a la oficina';
-      datos.appendChild(document.createTextNode(v.fechaTexto + ' · recibió ' + v.recibe +
+      var x = completo(v), no = x.resultado === 'no-entregado', motivo = motivoTexto(x);
+      datos.appendChild(document.createTextNode(v.fechaTexto + (no ? ' · ✖ NO ENTREGADO' + (motivo ? ': ' + motivo : '') : '') +
+        (x.recibe ? ' · recibió ' + x.recibe : '') +
         (v.enviado ? ' · ✔ compartido' : ' · ⏳ sin enviar') + oficina + (v.sinFotos ? ' · sin fotos guardadas' : '')));
       // con número fijo: "Reenviar" abre ese chat de nuevo e "Imagen" comparte la imagen (se elige a quién);
-      // sin número fijo: "Reenviar" comparte la imagen, como antes
+      // sin número fijo: "Reenviar" comparte la imagen, como antes. Un NO ENTREGADO va siempre con la imagen.
       var botones = document.createElement('div'); botones.className = 'botones';
       var reenviar = document.createElement('button'); reenviar.type = 'button'; reenviar.className = 'boton'; reenviar.textContent = 'Reenviar';
       reenviar.addEventListener('click', function () {
         var d = destinoWA();
+        if (no) { if (d) aviso(AVISO_ELEGIR_CHAT, 8000); compartirDeNuevo(reenviar, v); return; }
         if (d && navigator.onLine !== false) { mandarAlChat(v, d); return; }
         if (d) aviso('Sin señal: elegí el chat ' + d.deQuien + ' en WhatsApp. Sale cuando vuelva la señal.', 8000);
         compartirDeNuevo(reenviar, v);
       });
       botones.appendChild(reenviar);
-      if (destino) {
+      if (destino && !no) {
         var imagen = document.createElement('button'); imagen.type = 'button'; imagen.className = 'boton'; imagen.textContent = 'Imagen';
         imagen.addEventListener('click', function () { compartirDeNuevo(imagen, v); });
         botones.appendChild(imagen);
@@ -1460,11 +1912,12 @@
   }
   // para las pruebas automáticas (no lo usa nadie más)
   window.__voucherDN = { armarImagen: armarImagen, textoResumen: textoResumen, textoChat: textoParaElChat,
+    datosOficina: datosParaLaOficina, completo: completo,
     destino: destinoWA, numeroWhatsApp: numeroWhatsApp, urlChat: urlChat,
     trazos: function () { return trazos; }, fotos: function () { return fotos; },
     estado: function () { return { idCarga: idCarga, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma,
       fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, maloSinConfirmar: maloSinConfirmar,
-      subiendo: subiendo, avisando: avisando }; },
+      subiendo: subiendo, avisando: avisando, noEntregado: modoNoEntregado(), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita }; },
     subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung, avisar: avisarALaOficina,
     cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
