@@ -30,6 +30,9 @@
     Al tocar uno de la oficina, la dirección se pone sola, en amarillo, con "Revisá que sea donde entregaste", y abajo
     salen sus otras direcciones (hasta 5) para cambiarla. La lista la manda la oficina en la respuesta al aviso (programa
     1.5) y queda guardada en el teléfono: anda sin señal. Los particulares se siguen escribiendo a mano.
+  - 1.9.1 (10/12/2026, pedido de David el mismo día): al tocar un cliente se pone SOLO el nombre. La dirección de abajo
+    es una guía para reconocer la empresa (desde el programa 1.5.1, la de la planilla). "Dirección de entrega" es
+    adonde se lleva el envío y la escribe siempre el cadete: ya no se pone sola, ni en amarillo, ni con botones.
 -->
 <style>
   :root {
@@ -352,7 +355,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.9</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.9.1</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -445,7 +448,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.9';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.9.1';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -666,8 +669,8 @@
   // planilla del mes, cada uno con hasta 5 direcciones (la primera es la que se pone sola). Queda guardada en el
   // teléfono: anda sin señal. Con una o dos letras en "Cliente o empresa" sale una lista abajo del campo con esos
   // clientes (el nombre y una dirección abajo, para no confundirlos) y los que el cadete ya escribió antes en este
-  // teléfono. Los particulares se siguen escribiendo a mano. Al tocar uno de la oficina, la dirección se pone sola
-  // (en amarillo, con "Revisá que sea donde entregaste") y abajo salen sus otras direcciones para cambiarla.
+  // teléfono. Los particulares se siguen escribiendo a mano. Desde la 1.9.1, al tocar uno se pone solo el nombre:
+  // la dirección de la lista es una guía y "Dirección de entrega" la escribe el cadete (ver elegirCliente).
   var CLAVE_LISTA = 'vdn_clientes_cc', MAX_SUGERENCIAS = 6;
   // clienteElegido: el cliente de la oficina que se tocó: { nombre, dirs, puesta: la dirección que puso la app (sola o con
   // un botón de abajo; '' si el cadete la escribió o la cambió), auto: true si se puso sola (va en amarillo) }
@@ -748,24 +751,15 @@
     $('sugerencias').classList.add('oculto'); $('sugerencias').innerHTML = '';
     campos.cliente.setAttribute('aria-expanded', 'false');
   }
+  // 1.9.1 (David, 10/12/2026): al tocar un cliente se pone SOLO el nombre. La dirección que sale en la lista es una
+  // guía para reconocer la empresa: no se pone sola. "Dirección de entrega" es adonde se lleva el envío y la escribe
+  // siempre el cadete. (Hasta la 1.9 se ponía sola, en amarillo y con botones: eso quedó apagado.)
   function elegirCliente(s) {
-    var antes = clienteElegido, dir = campos.direccion.value.trim();
-    // la dirección se pone sola si estaba vacía o si era una que había puesto la app para otro cliente;
-    // si el cadete ya había escrito una, queda la suya (y abajo salen las del cliente, para cambiarla con un toque)
-    var libre = !dir || !!(antes && antes.puesta && campos.direccion.value === antes.puesta);
     campos.cliente.value = s.nombre; marcarFalta(campos.cliente, false);
     cerrarSugerencias();
-    if (s.oficina) {
-      clienteElegido = { nombre: s.nombre, dirs: s.dirs.slice(), puesta: '', auto: false };
-      if (libre && s.dirs.length) {
-        campos.direccion.value = clienteElegido.puesta = s.dirs[0]; clienteElegido.auto = true; marcarFalta(campos.direccion, false);
-      } else if (libre && antes && antes.puesta) campos.direccion.value = '';
-    } else {
-      if (libre && antes && antes.puesta) campos.direccion.value = '';
-      clienteElegido = null;
-    }
+    clienteElegido = null;
     pintarDirecciones();
-    campos.cliente.blur(); // se cierra el teclado: así se ve la dirección que se puso
+    campos.cliente.blur(); // se cierra el teclado (así el teclado no le pega encima lo que se estaba escribiendo)
     guardarBorrador(); mostrarOtro();
   }
   // el cliente que se tocó sigue en el campo, aunque el cadete le haya agregado algo ("Garrahan guardia")
@@ -1347,11 +1341,8 @@
     elegir('motivo', MOTIVOS.hasOwnProperty(b.motivo) ? b.motivo : '');
     inicioVisita = b.noEntregado === true ? Number(b.inicioVisita) || 0 : 0;
     ubicacionVisita = inicioVisita && b.ubicacionVisita && typeof b.ubicacionVisita.lat === 'number' ? b.ubicacionVisita : null;
-    // 1.9: el cliente de la lista que se había tocado (para la dirección en amarillo y los botones de sus direcciones)
-    var ce = b.clienteElegido;
-    clienteElegido = ce && typeof ce.nombre === 'string' && Array.isArray(ce.dirs) ?
-      { nombre: ce.nombre, dirs: ce.dirs.filter(function (d) { return typeof d === 'string'; }).slice(0, 5),
-        puesta: typeof ce.puesta === 'string' ? ce.puesta : '', auto: ce.auto === true } : null;
+    // 1.9.1: la dirección ya no se pone sola (un borrador de la 1.9 vuelve sin amarillo ni botones)
+    clienteElegido = null;
     pintarDirecciones();
     pintarExtras(); pintarModo();
     mostrarFotos(); redibujarFirma();
