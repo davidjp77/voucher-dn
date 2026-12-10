@@ -25,6 +25,11 @@
   - 1.8 (04/12/2026): la firma se activa recién al tocar el recuadro (antes, al bajar con el dedo por arriba, se hacía
     un trazo). Quieta, el dedo pasa por arriba y la página baja; activa (borde rojo), se firma como siempre. Un trazo
     que se va lejos del recuadro (era el dedo que quería bajar la página) no cuenta.
+  - 1.9 (10/12/2026): la lista de clientes. Con una o dos letras en "Cliente o empresa" salen los clientes de cuenta
+    corriente (escritos como en la planilla del mes, con una dirección abajo) y los que el cadete ya escribió antes.
+    Al tocar uno de la oficina, la dirección se pone sola, en amarillo, con "Revisá que sea donde entregaste", y abajo
+    salen sus otras direcciones (hasta 5) para cambiarla. La lista la manda la oficina en la respuesta al aviso (programa
+    1.5) y queda guardada en el teléfono: anda sin señal. Los particulares se siguen escribiendo a mano.
 -->
 <style>
   :root {
@@ -170,6 +175,26 @@
     .chip.nose { flex-direction: row; gap: 8px; }
     .importe input { font-size: 20px; }
   }
+  /* 1.9: la lista de clientes (abajo del campo) y la dirección que se puso sola */
+  .sugerir { position: relative; }
+  .sugerencias { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 4px; background: #fff;
+    border: 1px solid var(--borde); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); max-height: 45vh;
+    overflow-y: auto; }
+  .sugerencia { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #ececf0; background: #fff;
+    color: var(--texto); padding: 9px 12px; min-height: 52px; font-size: 18px; border-radius: 0; }
+  .sugerencia:last-child { border-bottom: 0; }
+  .sugerencia:active { background: #f1f1f4; }
+  .sugerencia b { display: block; font-weight: 700; }
+  .sugerencia small { display: block; color: var(--gris); font-size: 14px; margin-top: 2px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .puestaSola { background: #fff6c2 !important; border-color: #d9a800 !important; }
+  .revisar { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: #7a5a00; }
+  .otras { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .otras p { flex: 0 0 100%; margin: 0; }
+  .dir { border: 1px solid var(--borde); background: #fff; color: var(--texto); border-radius: 10px; padding: 8px 10px;
+    font-size: 15px; min-height: 40px; max-width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  .dir.si { border-color: #d9a800; background: #fff6c2; font-weight: 700; }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -222,11 +247,17 @@
 
   <form id="formulario" class="tarjeta" autocomplete="off" novalidate>
     <label for="campoCliente">Cliente o empresa</label>
-    <input id="campoCliente" type="text" list="listaClientes" maxlength="300" placeholder="Ej.: Estudio Pérez" enterkeyhint="next">
-    <datalist id="listaClientes"></datalist>
+    <!-- 1.9: la lista sale abajo del campo (la arma la app: con el nombre y una dirección de cada cliente) -->
+    <div class="sugerir">
+      <input id="campoCliente" type="text" maxlength="300" placeholder="Ej.: Estudio Pérez" enterkeyhint="next"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugerencias">
+      <div id="sugerencias" class="sugerencias oculto" role="listbox" aria-label="Clientes"></div>
+    </div>
 
     <label for="campoDireccion">Dirección de entrega</label>
     <input id="campoDireccion" type="text" maxlength="300" placeholder="Calle, número, piso" enterkeyhint="next">
+    <p id="revisarDireccion" class="revisar oculto">⚠️ Se puso sola. Revisá que sea donde entregaste.</p>
+    <div id="otrasDirecciones" class="otras oculto"></div>
 
     <!-- extras: se marcan solo si hubo (la app solo anota: no calcula plata) -->
     <label>Extras <span class="opcional">(marcá solo si hubo)</span></label>
@@ -321,7 +352,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 1.8</p>
+  <p class="chico" style="text-align:center">Voucher DN 1.9</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -414,7 +445,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.8';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '1.9';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -621,12 +652,6 @@
   }
 
   // ------------------------------------------------------------ clientes usados (para sugerir)
-  function mostrarClientes() {
-    var lista = leer(CLAVE_CLIENTES, []), dl = $('listaClientes');
-    if (!Array.isArray(lista)) lista = [];
-    dl.innerHTML = '';
-    lista.forEach(function (c) { var o = document.createElement('option'); o.value = c; dl.appendChild(o); });
-  }
   function recordarCliente(c) {
     if (!c) return;
     var lista = leer(CLAVE_CLIENTES, []);
@@ -634,8 +659,164 @@
     lista = lista.filter(function (x) { return String(x).toLowerCase() !== c.toLowerCase(); });
     lista.unshift(c);
     guardar(CLAVE_CLIENTES, lista.slice(0, MAX_CLIENTES));
-    mostrarClientes();
   }
+
+  // ------------------------------------------------------------ 1.9: la lista de clientes de la oficina
+  // La oficina la manda en la respuesta al aviso (programa 1.5): los clientes de cuenta corriente, escritos como en la
+  // planilla del mes, cada uno con hasta 5 direcciones (la primera es la que se pone sola). Queda guardada en el
+  // teléfono: anda sin señal. Con una o dos letras en "Cliente o empresa" sale una lista abajo del campo con esos
+  // clientes (el nombre y una dirección abajo, para no confundirlos) y los que el cadete ya escribió antes en este
+  // teléfono. Los particulares se siguen escribiendo a mano. Al tocar uno de la oficina, la dirección se pone sola
+  // (en amarillo, con "Revisá que sea donde entregaste") y abajo salen sus otras direcciones para cambiarla.
+  var CLAVE_LISTA = 'vdn_clientes_cc', MAX_SUGERENCIAS = 6;
+  // clienteElegido: el cliente de la oficina que se tocó: { nombre, dirs, puesta: la dirección que puso la app (sola o con
+  // un botón de abajo; '' si el cadete la escribió o la cambió), auto: true si se puso sola (va en amarillo) }
+  var listaCC = limpiarListaCC(leer(CLAVE_LISTA, null)), clienteElegido = null, relojSugerencias = null;
+  function normal(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function pegado(s) { return normal(s).replace(/[^a-z0-9]/g, ''); }
+  // lo que llega (o lo guardado) se revisa: solo textos, con largos razonables
+  function limpiarListaCC(x) {
+    if (!x || typeof x !== 'object' || typeof x.v !== 'string' || !x.v || !Array.isArray(x.c)) return null;
+    var c = [];
+    x.c.slice(0, 3000).forEach(function (f) {
+      if (!Array.isArray(f) || typeof f[0] !== 'string' || !f[0].trim()) return;
+      var dirs = (Array.isArray(f[1]) ? f[1] : []).filter(function (d) { return typeof d === 'string' && d.trim(); })
+        .slice(0, 5).map(function (d) { return d.trim().slice(0, 150); });
+      c.push([f[0].trim().slice(0, 80), dirs]);
+    });
+    return { v: x.v.slice(0, 40), c: c };
+  }
+  // lo que contesta la oficina: la lista entera (si cambió) o solo su huella (si es la misma que ya tiene el teléfono)
+  function recibirListaCC(x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.c)) return;
+    var l = limpiarListaCC(x);
+    if (!l) return;
+    listaCC = l;
+    guardar(CLAVE_LISTA, l); // si el teléfono no tiene lugar, se usa igual mientras la app esté abierta
+    if (document.activeElement === campos.cliente) mostrarSugerencias();
+  }
+  // Qué sale al escribir: primero los que empiezan con lo escrito, después los que tienen una palabra que empieza así
+  // ("ros" → "Cuatrocasas Rosetti") y, desde 3 letras, los que lo tienen en el medio. Sin importar tildes, mayúsculas
+  // ni espacios. En cada grupo, primero los de la oficina (por orden alfabético) y después los que escribió el cadete
+  // (el último primero). Con el campo vacío, los que escribió el cadete (como antes).
+  function buscarClientes(texto) {
+    var q = pegado(texto), grupos = [[], [], []], vistos = {};
+    var propios = leer(CLAVE_CLIENTES, []);
+    if (!Array.isArray(propios)) propios = [];
+    if (!q) {
+      return propios.filter(function (c) { return typeof c === 'string' && c.trim(); }).slice(0, MAX_SUGERENCIAS)
+        .map(function (c) { return { nombre: c, dirs: [], oficina: false }; });
+    }
+    function grupo(nombre) {
+      var palabras = normal(nombre).split(/[^a-z0-9]+/).filter(function (p) { return p; });
+      if (palabras.join('').indexOf(q) === 0) return 0;
+      for (var i = 1; i < palabras.length; i++) if (palabras.slice(i).join('').indexOf(q) === 0) return 1;
+      return q.length >= 3 && palabras.join('').indexOf(q) >= 0 ? 2 : -1;
+    }
+    function sumar(nombre, dirs, oficina) {
+      var k = pegado(nombre);
+      if (!k || vistos[k]) return;
+      var g = grupo(nombre);
+      if (g < 0) return;
+      vistos[k] = true;
+      grupos[g].push({ nombre: nombre, dirs: dirs, oficina: oficina });
+    }
+    (listaCC ? listaCC.c : []).forEach(function (c) { sumar(c[0], c[1], true); });
+    propios.forEach(function (c) { if (typeof c === 'string') sumar(c.trim(), [], false); });
+    return grupos[0].concat(grupos[1], grupos[2]).slice(0, MAX_SUGERENCIAS);
+  }
+  function mostrarSugerencias() {
+    clearTimeout(relojSugerencias);
+    var caja = $('sugerencias'), lista = buscarClientes(campos.cliente.value);
+    if (!lista.length || document.activeElement !== campos.cliente) { cerrarSugerencias(); return; }
+    caja.innerHTML = '';
+    lista.forEach(function (s) {
+      var b = document.createElement('button'), n = document.createElement('b');
+      b.type = 'button'; b.className = 'sugerencia'; b.setAttribute('role', 'option');
+      n.textContent = s.nombre; b.appendChild(n);
+      if (s.dirs.length) { var d = document.createElement('small'); d.textContent = s.dirs[0]; b.appendChild(d); }
+      b.addEventListener('click', function () { elegirCliente(s); });
+      caja.appendChild(b);
+    });
+    caja.classList.remove('oculto');
+    campos.cliente.setAttribute('aria-expanded', 'true');
+  }
+  function cerrarSugerencias() {
+    clearTimeout(relojSugerencias);
+    $('sugerencias').classList.add('oculto'); $('sugerencias').innerHTML = '';
+    campos.cliente.setAttribute('aria-expanded', 'false');
+  }
+  function elegirCliente(s) {
+    var antes = clienteElegido, dir = campos.direccion.value.trim();
+    // la dirección se pone sola si estaba vacía o si era una que había puesto la app para otro cliente;
+    // si el cadete ya había escrito una, queda la suya (y abajo salen las del cliente, para cambiarla con un toque)
+    var libre = !dir || !!(antes && antes.puesta && campos.direccion.value === antes.puesta);
+    campos.cliente.value = s.nombre; marcarFalta(campos.cliente, false);
+    cerrarSugerencias();
+    if (s.oficina) {
+      clienteElegido = { nombre: s.nombre, dirs: s.dirs.slice(), puesta: '', auto: false };
+      if (libre && s.dirs.length) {
+        campos.direccion.value = clienteElegido.puesta = s.dirs[0]; clienteElegido.auto = true; marcarFalta(campos.direccion, false);
+      } else if (libre && antes && antes.puesta) campos.direccion.value = '';
+    } else {
+      if (libre && antes && antes.puesta) campos.direccion.value = '';
+      clienteElegido = null;
+    }
+    pintarDirecciones();
+    campos.cliente.blur(); // se cierra el teclado: así se ve la dirección que se puso
+    guardarBorrador(); mostrarOtro();
+  }
+  // el cliente que se tocó sigue en el campo, aunque el cadete le haya agregado algo ("Garrahan guardia")
+  function sigueElElegido() {
+    var n = clienteElegido ? pegado(clienteElegido.nombre) : '';
+    return !!n && pegado(campos.cliente.value).indexOf(n) === 0;
+  }
+  // la dirección en amarillo (si es la que se puso sola), el renglón "Revisá..." y los botones con las del cliente
+  function pintarDirecciones() {
+    var sigue = sigueElElegido();
+    var auto = sigue && clienteElegido.auto && !!clienteElegido.puesta && campos.direccion.value === clienteElegido.puesta;
+    campos.direccion.classList.toggle('puestaSola', auto);
+    $('revisarDireccion').classList.toggle('oculto', !auto);
+    var caja = $('otrasDirecciones'), dirs = sigue ? clienteElegido.dirs : [];
+    caja.innerHTML = '';
+    if (!dirs.length || (dirs.length === 1 && campos.direccion.value === dirs[0])) { caja.classList.add('oculto'); return; }
+    var p = document.createElement('p');
+    p.className = 'chico'; p.textContent = 'Direcciones de este cliente (tocá una para ponerla):';
+    caja.appendChild(p);
+    dirs.forEach(function (d) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'dir' + (campos.direccion.value === d ? ' si' : ''); b.textContent = d;
+      b.addEventListener('click', function () {
+        campos.direccion.value = clienteElegido.puesta = d; clienteElegido.auto = false; marcarFalta(campos.direccion, false);
+        pintarDirecciones(); guardarBorrador(); mostrarOtro();
+      });
+      caja.appendChild(b);
+    });
+    caja.classList.remove('oculto');
+  }
+  campos.cliente.addEventListener('input', function () {
+    // si cambió el cliente que se había tocado: la dirección que había puesto la app se va (la que escribió el cadete, no).
+    // Si solo le agregó algo atrás ("Garrahan guardia"), sigue siendo ese cliente: la dirección queda.
+    if (clienteElegido && !sigueElElegido()) {
+      if (clienteElegido.puesta && campos.direccion.value === clienteElegido.puesta) campos.direccion.value = '';
+      clienteElegido = null;
+    }
+    pintarDirecciones();
+    mostrarSugerencias();
+  });
+  campos.cliente.addEventListener('focus', mostrarSugerencias);
+  // al salir del campo se cierra (con una pausa: si se tocó un cliente de la lista, primero se elige)
+  campos.cliente.addEventListener('blur', function () { clearTimeout(relojSugerencias); relojSugerencias = setTimeout(cerrarSugerencias, 250); });
+  campos.cliente.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarSugerencias(); });
+  // tocar la lista no saca el foco del campo (el teclado no se cierra y se abre de nuevo)
+  $('sugerencias').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  // si el cadete cambia la dirección, ya es la suya: deja de estar en amarillo
+  campos.direccion.addEventListener('input', function () {
+    if (clienteElegido) { clienteElegido.puesta = ''; clienteElegido.auto = false; }
+    pintarDirecciones();
+  });
 
   // ------------------------------------------------------------ sin señal
   function mostrarSenal() { $('avisoSinSenal').classList.toggle('oculto', navigator.onLine !== false); }
@@ -1140,7 +1321,8 @@
               trazos: trazos, inicioFirma: inicioFirma, aspectoFirma: aspectoFirma, ubicacionFirma: ubicacionFirma, fotos: fotos,
               vuelta: $('campoVuelta').checked, demora: $('campoDemora').checked, minutos: minutosElegidos(),
               valores: $('campoValores').checked, importe: importeEntero($('campoImporte').value), moneda: elegido('moneda'),
-              noEntregado: modoNoEntregado(), motivo: elegido('motivo'), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita };
+              noEntregado: modoNoEntregado(), motivo: elegido('motivo'), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita,
+              clienteElegido: clienteElegido };
     if (!guardar(CLAVE_BORRADOR, b)) { b.fotos = []; guardar(CLAVE_BORRADOR, b); }
   }
   function guardarBorrador() { clearTimeout(relojBorrador); relojBorrador = setTimeout(guardarBorradorYa, 400); }
@@ -1165,6 +1347,12 @@
     elegir('motivo', MOTIVOS.hasOwnProperty(b.motivo) ? b.motivo : '');
     inicioVisita = b.noEntregado === true ? Number(b.inicioVisita) || 0 : 0;
     ubicacionVisita = inicioVisita && b.ubicacionVisita && typeof b.ubicacionVisita.lat === 'number' ? b.ubicacionVisita : null;
+    // 1.9: el cliente de la lista que se había tocado (para la dirección en amarillo y los botones de sus direcciones)
+    var ce = b.clienteElegido;
+    clienteElegido = ce && typeof ce.nombre === 'string' && Array.isArray(ce.dirs) ?
+      { nombre: ce.nombre, dirs: ce.dirs.filter(function (d) { return typeof d === 'string'; }).slice(0, 5),
+        puesta: typeof ce.puesta === 'string' ? ce.puesta : '', auto: ce.auto === true } : null;
+    pintarDirecciones();
     pintarExtras(); pintarModo();
     mostrarFotos(); redibujarFirma();
     aviso('Se recuperó lo que estabas cargando');
@@ -1738,14 +1926,16 @@
     }
     contarFaltan().catch(function () { return null; }).then(function (faltan) {
       var antes = leer(CLAVE_AVISO, null) || {};
+      // 1.9: la huella de la lista de clientes que tiene el teléfono ('' si no tiene): la oficina manda la lista solo si cambió
+      var huella = listaCC ? listaCC.v : '';
       var igual = antes.k === codigo && antes.cadete === cadete && antes.app === VERSION_APP && antes.instalada === enModoApp &&
-        antes.faltan === faltan;
+        antes.faltan === faltan && antes.lista === huella;
       if (forzar !== true && igual && !codigoMalo && ahora - (antes.t || 0) < 30 * 60 * 1000) return;
       ultimoIntentoAviso = ahora;
       var corte = window.AbortController ? new AbortController() : null;
       var reloj = setTimeout(function () { if (corte) corte.abort(); }, 30000);
       var ping = { app: VERSION_APP, instalada: enModoApp, nombre: cadete, navegador: esSamsung ? 'Samsung' : '',
-        sistema: esIphone ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'otro' };
+        sistema: esIphone ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'otro', lista: huella };
       if (typeof faltan === 'number') ping.pendientes = faltan;
       // como texto simple, igual que los vouchers (así el navegador lo manda directo a Google)
       return fetch(URL_OFICINA, { method: 'POST', body: JSON.stringify({ k: codigo, ping: ping }), signal: corte ? corte.signal : undefined })
@@ -1754,12 +1944,17 @@
           if (codigo !== leer(CLAVE_CODIGO, '')) return; // se cambió el código mientras tanto: sale otro aviso con el nuevo
           // 'datos' lo contesta el programa anterior de la oficina (no conoce este aviso), pero quiere decir que el código anda
           if (resp && (resp.ok || resp.err === 'datos')) {
-            guardar(CLAVE_AVISO, { t: Date.now(), k: codigo, cadete: cadete, app: VERSION_APP, instalada: enModoApp, faltan: faltan });
+            if (resp.ok && resp.clientes) recibirListaCC(resp.clientes); // la lista de clientes, si cambió (programa 1.5)
+            guardar(CLAVE_AVISO, { t: Date.now(), k: codigo, cadete: cadete, app: VERSION_APP, instalada: enModoApp, faltan: faltan,
+              lista: listaCC ? listaCC.v : '' });
             if (resp.ok && 'wa' in resp) guardarWAOficina(resp.wa); // el WhatsApp fijo de la hoja "Ajustes" (si no viene, queda el que había)
             if (codigoMalo) { olvidarCodigoMalo(); mostrarAvisoCodigo(); subirCola(); } // la oficina lo volvió a activar
             else borrar(CLAVE_MALO);
           } else if (resp && resp.err === 'codigo') {
             borrar(CLAVE_AVISO); maloSinConfirmar = false; marcarCodigoMalo(codigo); contarPendientes();
+            // 1.9: un código que la oficina dio de baja no se queda con la lista de clientes (si lo vuelve a activar,
+            // la lista vuelve sola con el próximo aviso)
+            borrar(CLAVE_LISTA); listaCC = null;
           } else noSeSabe();
         }, noSeSabe) // sin señal o la oficina no contestó: se vuelve a intentar más tarde
         .then(function () { clearTimeout(reloj); });
@@ -1860,6 +2055,7 @@
 
   function limpiarFormulario() {
     ['cliente', 'direccion', 'recibe', 'dni', 'obs'].forEach(function (k) { campos[k].value = ''; marcarFalta(campos[k], false); });
+    clienteElegido = null; pintarDirecciones(); cerrarSugerencias();
     marcarFalta($('firmaCaja'), false);
     trazos = []; trazoActual = null; punteroActivo = null; firmaVacia(); desactivarFirma(); redibujarFirma();
     // lo de la 1.7, como recién abierta: sin extras, paneles cerrados, Pesos marcado y modo entrega
@@ -1940,7 +2136,6 @@
 
   // ------------------------------------------------------------ arranque
   mostrarCadete();
-  mostrarClientes();
   recuperarBorrador();
   mostrarDestino(); // también arma "Últimos vouchers"
   mostrarSenal();
@@ -1986,6 +2181,7 @@
       fotosCargando: fotosCargando, generando: generando, hayFirma: hayFirma(), codigoMalo: codigoMalo, maloSinConfirmar: maloSinConfirmar,
       subiendo: subiendo, avisando: avisando, noEntregado: modoNoEntregado(), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita }; },
     subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung, avisar: avisarALaOficina,
+    listaCC: function () { return listaCC; }, buscarClientes: buscarClientes, clienteElegido: function () { return clienteElegido; },
     cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
 </script>
