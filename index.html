@@ -37,6 +37,11 @@
     formulario sale "➕ Otra dirección del mismo viaje": deja puesto el cliente y la entrega que sigue va como parada 2, 3...
     del viaje que empezó con el primer voucher. Cada dirección es un voucher aparte, con su propia firma (opcional: si
     solo se deja, no hace falta), su hora y su ubicación. Un voucher común sale igual que en la 1.9.1.
+  - 2.1 (11/12/2026, pedido de David): varias direcciones en EL MISMO voucher. Escrita la dirección de entrega, abajo
+    sale "➕ Otra dirección": agrega un renglón debajo (como en una planilla), con su ✕ para sacarlo. Una sola firma
+    (opcional, como siempre). Sale el cartel de la 2.0: David prefirió un solo voucher (si en un destino alguien firma,
+    el cadete hace un voucher nuevo con esa dirección, como siempre). Los vouchers de la 2.0 con viaje y parada se
+    siguen mostrando bien. A la oficina va todo en "direccion": "1) Vedia 3600 · 2) Esmeralda 950 · ...".
 -->
 <style>
   :root {
@@ -202,13 +207,13 @@
     font-size: 15px; min-height: 40px; max-width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; }
   .dir.si { border-color: #d9a800; background: #fff6c2; font-weight: 700; }
-  /* 2.0: otra dirección del mismo viaje (arriba del formulario) */
-  #formulario > label[for=campoCliente] { margin-top: 0; }
-  .viaje { border: 1.5px solid #9cc3ff; background: #eef5ff; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
-  .viaje p { margin: 0 0 8px; font-size: 16px; line-height: 1.35; }
-  .viaje .boton { width: 100%; font-weight: 700; }
-  .viaje.en { border-color: var(--ok); background: #eaf6ee; }
-  .viaje.en p { margin: 0; }
+  /* 2.1: más direcciones en el mismo voucher, una debajo de la otra */
+  .otraDir { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .otraDir .num { flex: 0 0 22px; font-weight: 700; color: var(--gris); text-align: center; }
+  .otraDir input[type=text] { flex: 1 1 auto; width: auto; min-width: 0; }
+  .otraDir .quitarDir { flex: 0 0 48px; min-height: 48px; padding: 0; border: 1px solid var(--borde); border-radius: 12px;
+    background: #fff; color: var(--error); font-size: 20px; font-weight: 700; }
+  #botonOtraDireccion { margin-top: 8px; font-weight: 700; }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -260,15 +265,6 @@
   </section>
 
   <form id="formulario" class="tarjeta" autocomplete="off" novalidate>
-    <!-- 2.0: después de mandar una entrega, la que sigue del mismo viaje (el mismo cliente, otra dirección y su firma) -->
-    <div id="cajaViaje" class="viaje oculto">
-      <div id="ofrecerViaje">
-        <p>🚚 ¿Hay otra dirección del mismo viaje de <b id="viajeCliente"></b>?</p>
-        <button id="botonOtraParada" class="boton" type="button">➕ Otra dirección del mismo viaje</button>
-      </div>
-      <p id="enViaje" class="oculto">🚚 <b id="viajeParada">Parada 2</b> del mismo viaje <span id="viajeDesde" class="chico"></span>
-        <button id="quitarViaje" class="enlace" type="button">No es del mismo viaje</button></p>
-    </div>
     <label for="campoCliente">Cliente o empresa</label>
     <!-- 1.9: la lista sale abajo del campo (la arma la app: con el nombre y una dirección de cada cliente) -->
     <div class="sugerir">
@@ -281,6 +277,9 @@
     <input id="campoDireccion" type="text" maxlength="300" placeholder="Calle, número, piso" enterkeyhint="next">
     <p id="revisarDireccion" class="revisar oculto">⚠️ Se puso sola. Revisá que sea donde entregaste.</p>
     <div id="otrasDirecciones" class="otras oculto"></div>
+    <!-- 2.1: otras direcciones del mismo voucher (un cliente que manda a varias), una debajo de la otra -->
+    <div id="masDirecciones"></div>
+    <button id="botonOtraDireccion" class="boton oculto" type="button">➕ Otra dirección</button>
 
     <!-- extras: se marcan solo si hubo (la app solo anota: no calcula plata) -->
     <label>Extras <span class="opcional">(marcá solo si hubo)</span></label>
@@ -375,7 +374,7 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 2.0</p>
+  <p class="chico" style="text-align:center">Voucher DN 2.1</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -430,9 +429,15 @@
     // 2.0: la parada de un viaje con varias direcciones (solo si está bien; si no, es un voucher común)
     if (viajeValido(v.viaje) && v.viaje !== v.id && entero(v.parada, MAX_PARADAS) >= 2) c.parada = entero(v.parada, MAX_PARADAS);
     else { delete c.viaje; delete c.parada; }
+    // 2.1: varias direcciones en el mismo voucher (2 o más; si no, una sola, como siempre, en "direccion")
+    var dirs = Array.isArray(v.direcciones) ? v.direcciones.map(function (d) { return String(d == null ? '' : d).trim(); })
+      .filter(Boolean).slice(0, MAX_DIRECCIONES) : [];
+    if (dirs.length >= 2) { c.direcciones = dirs; c.direccion = juntarDirecciones(dirs); } else delete c.direcciones;
     return c;
   }
-  // 2.0: el número del voucher con el que empezó el viaje ("DN-20261210-170034-LMF"). Sin \p{...}: los iPhone viejos no lo entienden.
+  // 2.1: todas en un renglón (para la planilla de la oficina): "1) Vedia 3600 · 2) Esmeralda 950"
+  function juntarDirecciones(dirs) { return dirs.map(function (d, i) { return (i + 1) + ') ' + d; }).join(' · '); }
+  // 2.0 (los vouchers de la 2.0 que lo tengan): el número del voucher con el que empezó el viaje ("DN-20261210-170034-LMF"). Sin \p{...}: los iPhone viejos no lo entienden.
   var MAX_PARADAS = 30;
   function viajeValido(id) { return typeof id === 'string' && /^DN-\d{8}-\d{6}-[^\s-]{1,6}$/.test(id); }
   function motivoTexto(x) { return MOTIVOS.hasOwnProperty(x.motivo) ? MOTIVOS[x.motivo] : ''; }
@@ -474,7 +479,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.0';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.1';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -786,7 +791,7 @@
     clienteElegido = null;
     pintarDirecciones();
     campos.cliente.blur(); // se cierra el teclado (así el teclado no le pega encima lo que se estaba escribiendo)
-    guardarBorrador(); mostrarOtro(); pintarViaje();
+    guardarBorrador(); mostrarOtro();
   }
   // el cliente que se tocó sigue en el campo, aunque el cadete le haya agregado algo ("Garrahan guardia")
   function sigueElElegido() {
@@ -1322,56 +1327,54 @@
     pintarModo(); guardarBorrador(); mostrarOtro();
   });
 
-  // ------------------------------------------------------------ 2.0: varias direcciones en un mismo viaje
-  // Pedido de David (10/12/2026): a veces el cliente manda a 3 o 4 direcciones en un solo recorrido. Cada dirección es un
-  // voucher aparte, con su propia firma (opcional: si solo se deja, no hace falta), su hora y su ubicación. Después de
-  // mandar una entrega, arriba del formulario sale "➕ Otra dirección del mismo viaje" (mientras no se escriba otro
-  // cliente ni una dirección): deja puesto el cliente y la entrega que sigue va como parada 2, 3... del viaje que empezó
-  // con el primer voucher. La oficina (programa 1.6) las junta en la planilla: "parada 1 de 3", "parada 2 de 3"...
-  // Si no se toca el botón, el voucher sale común, como en la 1.9.1.
-  var VIAJE_HORAS = 8; // hasta cuántas horas después de la última entrega se ofrece seguir el viaje
-  var viaje = null;    // la parada que se está cargando: { viaje: el número del primer voucher, parada: 2, 3..., cliente }
-  // De qué viaje sería la próxima parada: la sigue del último voucher, si ya salió y es de las últimas horas.
-  function siguienteParada() {
-    var v = leerVouchers()[0];
-    if (!v || !v.enviado || !String(v.cliente || '').trim()) return null;
-    if (!(Date.now() - new Date(v.generado || v.fecha).getTime() < VIAJE_HORAS * 60 * 60 * 1000)) return null;
-    var x = completo(v), parada = (x.parada || 1) + 1;
-    if (parada > MAX_PARADAS) return null;
-    return { viaje: x.parada ? x.viaje : v.id, parada: parada, cliente: String(v.cliente).trim() };
+  // ------------------------------------------------------------ 2.1: varias direcciones en el mismo voucher
+  // Pedido de David (11/12/2026): un cliente manda a 3, 4 o 5 direcciones en un mismo viaje. Escrita la dirección, abajo
+  // sale "➕ Otra dirección": agrega un renglón debajo (como en una planilla), con su ✕ para sacarlo. Va todo en un solo
+  // voucher, con una sola firma (opcional, como siempre). Si en un destino alguien firma, el cadete hace un voucher
+  // nuevo con esa dirección, como siempre. (Reemplaza al cartel de la 2.0, "Otra dirección del mismo viaje".)
+  var MAX_DIRECCIONES = 20;
+  function camposOtras() { return Array.prototype.slice.call($('masDirecciones').querySelectorAll('input')); }
+  // todas las que tienen algo escrito, en orden (la primera es "Dirección de entrega")
+  function direccionesCargadas() {
+    return [campos.direccion].concat(camposOtras()).map(function (i) { return i.value.trim(); }).filter(Boolean);
   }
-  function pintarViaje() {
-    var caja = $('cajaViaje');
-    if (viaje) {
-      caja.classList.remove('oculto'); caja.classList.add('en');
-      $('ofrecerViaje').classList.add('oculto'); $('enViaje').classList.remove('oculto');
-      $('viajeParada').textContent = 'Parada ' + viaje.parada;
-      $('viajeDesde').textContent = '(empezó con el voucher ' + viaje.viaje + ')';
-      return;
-    }
-    var s = siguienteParada(), c = normal(campos.cliente.value);
-    var ofrecer = !!s && !campos.direccion.value.trim() && (!c || c === normal(s.cliente));
-    caja.classList.toggle('oculto', !ofrecer); caja.classList.remove('en');
-    $('ofrecerViaje').classList.remove('oculto'); $('enViaje').classList.add('oculto');
-    $('viajeCliente').textContent = ofrecer ? s.cliente : '';
+  function numerarOtras() {
+    camposOtras().forEach(function (inp, i) {
+      var n = i + 2, fila = inp.parentNode;
+      fila.querySelector('.num').textContent = n;
+      inp.setAttribute('aria-label', 'Dirección de entrega ' + n);
+      fila.querySelector('.quitarDir').setAttribute('aria-label', 'Sacar la dirección ' + n);
+    });
   }
-  $('botonOtraParada').addEventListener('click', function () {
-    var s = siguienteParada();
-    if (!s) { pintarViaje(); return; }
-    viaje = s;
-    if (!campos.cliente.value.trim()) campos.cliente.value = s.cliente;
-    marcarFalta(campos.cliente, false); cerrarSugerencias();
-    pintarViaje(); guardarBorrador(); mostrarOtro();
-    campos.direccion.focus();
+  // "➕ Otra dirección" sale cuando la última ya tiene algo escrito (y hasta 20)
+  function pintarMasDirecciones() {
+    var otras = camposOtras(), ultima = otras.length ? otras[otras.length - 1] : campos.direccion;
+    $('botonOtraDireccion').classList.toggle('oculto', !ultima.value.trim() || otras.length + 1 >= MAX_DIRECCIONES);
+  }
+  function agregarDireccion(valor) {
+    var fila = document.createElement('div'); fila.className = 'otraDir';
+    var num = document.createElement('span'); num.className = 'num';
+    var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Calle, número, piso';
+    inp.setAttribute('enterkeyhint', 'next'); inp.value = valor || '';
+    var quitar = document.createElement('button'); quitar.type = 'button'; quitar.className = 'quitarDir'; quitar.textContent = '✕';
+    quitar.addEventListener('click', function () {
+      fila.parentNode.removeChild(fila); numerarOtras(); pintarMasDirecciones(); guardarBorrador(); mostrarOtro();
+    });
+    fila.appendChild(num); fila.appendChild(inp); fila.appendChild(quitar);
+    $('masDirecciones').appendChild(fila); numerarOtras();
+    return inp;
+  }
+  function sacarOtrasDirecciones() { $('masDirecciones').innerHTML = ''; pintarMasDirecciones(); }
+  $('botonOtraDireccion').addEventListener('click', function () {
+    var inp = agregarDireccion(''); pintarMasDirecciones(); guardarBorrador(); mostrarOtro(); inp.focus();
   });
-  $('quitarViaje').addEventListener('click', function () { viaje = null; pintarViaje(); guardarBorrador(); mostrarOtro(); });
 
   // ------------------------------------------------------------ borrador: lo que se está cargando
   // Se guarda mientras se completa. Si Android cierra la app (pasa a veces al abrir la cámara), al volver se recupera.
   var idCarga = nuevaCarga(), relojBorrador = null;
   function nuevaCarga() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function hayAlgoCargado() {
-    return !!(viaje || campos.cliente.value || campos.direccion.value || campos.recibe.value || campos.dni.value || campos.obs.value ||
+    return !!(campos.cliente.value || campos.direccion.value || camposOtras().some(function (i) { return i.value; }) || campos.recibe.value || campos.dni.value || campos.obs.value ||
       trazos.length || fotos.length || fotosCargando ||
       $('campoVuelta').checked || $('campoDemora').checked || $('campoValores').checked || minutosBoton || $('campoMinutos').value ||
       $('campoImporte').value || modoNoEntregado() || elegido('motivo'));
@@ -1386,7 +1389,7 @@
               vuelta: $('campoVuelta').checked, demora: $('campoDemora').checked, minutos: minutosElegidos(),
               valores: $('campoValores').checked, importe: importeEntero($('campoImporte').value), moneda: elegido('moneda'),
               noEntregado: modoNoEntregado(), motivo: elegido('motivo'), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita,
-              clienteElegido: clienteElegido, viaje: viaje };
+              clienteElegido: clienteElegido, otras: camposOtras().map(function (i) { return i.value; }) };
     if (!guardar(CLAVE_BORRADOR, b)) { b.fotos = []; guardar(CLAVE_BORRADOR, b); }
   }
   function guardarBorrador() { clearTimeout(relojBorrador); relojBorrador = setTimeout(guardarBorradorYa, 400); }
@@ -1414,16 +1417,15 @@
     // 1.9.1: la dirección ya no se pone sola (un borrador de la 1.9 vuelve sin amarillo ni botones)
     clienteElegido = null;
     pintarDirecciones();
-    // 2.0: si era la parada de un viaje, sigue siéndolo
-    var bv = b.viaje && typeof b.viaje === 'object' ? b.viaje : null;
-    viaje = bv && viajeValido(bv.viaje) && entero(bv.parada, MAX_PARADAS) >= 2
-      ? { viaje: bv.viaje, parada: entero(bv.parada, MAX_PARADAS), cliente: String(bv.cliente || '') } : null;
-    pintarViaje();
+    // 2.1: las otras direcciones del mismo voucher
+    sacarOtrasDirecciones();
+    (Array.isArray(b.otras) ? b.otras.slice(0, MAX_DIRECCIONES - 1) : []).forEach(function (d) { agregarDireccion(String(d == null ? '' : d)); });
+    pintarMasDirecciones();
     pintarExtras(); pintarModo();
     mostrarFotos(); redibujarFirma();
     aviso('Se recuperó lo que estabas cargando');
   }
-  $('formulario').addEventListener('input', function () { guardarBorrador(); mostrarOtro(); pintarViaje(); });
+  $('formulario').addEventListener('input', function () { guardarBorrador(); mostrarOtro(); pintarMasDirecciones(); });
   // las casillas y las opciones (en algunos teléfonos no avisan con "input")
   $('formulario').addEventListener('change', function () { guardarBorrador(); mostrarOtro(); });
   window.addEventListener('pagehide', function () { if (relojBorrador) guardarBorradorYa(); });
@@ -1510,7 +1512,9 @@
       var ANCHO = 1080, M = 60, ANCHO_TEXTO = ANCHO - 2 * M;
       var filas = [
         ['N° de voucher', x.id], [conFirma ? 'Fecha y hora de la firma' : 'Fecha y hora', x.fechaTexto],
-        ['Cliente o empresa', x.cliente], ['Dirección de entrega', x.direccion]
+        ['Cliente o empresa', x.cliente],
+        x.direcciones ? ['Direcciones de entrega (' + x.direcciones.length + ')', x.direcciones.map(function (d, i) { return (i + 1) + ') ' + d; })]
+          : ['Dirección de entrega', x.direccion]
       ];
       if (x.parada) filas.push(['Viaje con varias direcciones', 'Parada ' + x.parada + ' · empezó con el voucher ' + x.viaje]);
       // los extras van juntos, en un recuadro gris con una raya roja (solo los que se marcaron)
@@ -1560,7 +1564,8 @@
           if (dibujar) { c.fillStyle = '#6b6b70'; c.fillText(f[0], x0, y); }
           y += 36;
           c.font = 'bold 36px system-ui, sans-serif';
-          var renglones = cortarRenglones(c, f[1], ancho);
+          // 2.1: una lista (varias direcciones) va renglón por renglón
+          var renglones = [].concat.apply([], (Array.isArray(f[1]) ? f[1] : [f[1]]).map(function (s) { return cortarRenglones(c, s, ancho); }));
           renglones.forEach(function (r) { if (dibujar) { c.fillStyle = '#1d1d1f'; c.fillText(r, x0, y); } y += 46; });
           y += 18;
         }
@@ -1639,7 +1644,8 @@
   function textoResumen(v) {
     var x = completo(v), no = x.resultado === 'no-entregado', motivo = motivoTexto(x);
     var t = 'Voucher ' + x.id + (no ? '\nNO ENTREGADO: ' : '\nEntregado: ') + x.fechaTexto + (motivo ? '\nMotivo: ' + motivo : '') +
-      '\nCliente: ' + x.cliente + '\nDirección: ' + x.direccion;
+      '\nCliente: ' + x.cliente + (x.direcciones ? x.direcciones.map(function (d, i) { return '\nDirección ' + (i + 1) + ': ' + d; }).join('')
+      : '\nDirección: ' + x.direccion); // 2.1: con varias, "Dirección 1: …", "Dirección 2: …"
     if (x.parada) t += '\nViaje con varias direcciones: parada ' + x.parada + ' (empezó con el voucher ' + x.viaje + ')';
     if (x.vuelta) t += '\nVuelta: sí';
     if (x.demora) t += '\nDemora: ' + (x.minutos ? x.minutos + ' min' : 'sí');
@@ -2097,7 +2103,8 @@
       trazos: !conFirma ? [] : trazos.map(function (t) { return t.map(function (p) { return [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]; }); }),
       aspecto: Math.round(aspecto * 1000) / 1000, fotos: fotos.slice(), carga: idCarga, enviado: false
     };
-    if (viaje) { v.viaje = viaje.viaje; v.parada = viaje.parada; } // 2.0: otra dirección del mismo viaje
+    var dirs = direccionesCargadas(); // 2.1: si hay más de una, van todas en el mismo voucher
+    if (dirs.length > 1) { v.direcciones = dirs.slice(0, MAX_DIRECCIONES); v.direccion = juntarDirecciones(v.direcciones); }
     // se guarda antes de mandar: aunque WhatsApp falle, el voucher no se pierde
     // (si es la misma entrega, con la misma firma, que se intentó mandar recién y no salió, reemplaza a esa)
     var lista = leerVouchers().filter(function (x) { return !(x.carga && x.carga === v.carga && !x.enviado); });
@@ -2139,7 +2146,7 @@
     fotos = []; fotosCargando = 0; tandaFotos++; mostrarFotos();
     idCarga = nuevaCarga();
     borrarBorrador();
-    viaje = null; pintarViaje(); // 2.0: si recién salió una entrega, ofrece la que sigue del mismo viaje
+    sacarOtrasDirecciones(); // 2.1
     mostrarUbicacion(); mostrarOtro();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -2151,7 +2158,7 @@
       x.enviado = true;
       if (URL_OFICINA && !x.copia) x.copia = 'falta'; // queda la marca hasta que la copia esté en la cola
     });
-    guardarVouchers(lista); mostrarHistorial(); pintarViaje();
+    guardarVouchers(lista); mostrarHistorial();
   }
 
   // ------------------------------------------------------------ historial
@@ -2170,6 +2177,7 @@
         : v.copia === 'rechazado' ? ' · ⚠ la oficina no lo aceptó' : ' · falta llegar a la oficina';
       var x = completo(v), no = x.resultado === 'no-entregado', motivo = motivoTexto(x);
       datos.appendChild(document.createTextNode(v.fechaTexto + (x.parada ? ' · 🚚 parada ' + x.parada : '') +
+        (x.direcciones ? ' · 📍 ' + x.direcciones.length + ' direcciones' : '') +
         (no ? ' · ✖ NO ENTREGADO' + (motivo ? ': ' + motivo : '') : '') +
         (x.recibe ? ' · recibió ' + x.recibe : '') +
         (v.enviado ? ' · ✔ compartido' : ' · ⏳ sin enviar') + oficina + (v.sinFotos ? ' · sin fotos guardadas' : '')));
@@ -2213,7 +2221,7 @@
   mostrarCadete();
   recuperarBorrador();
   mostrarDestino(); // también arma "Últimos vouchers"
-  pintarViaje();
+  pintarMasDirecciones();
   mostrarSenal();
   if (leer(CLAVE_CADETE, '')) buscarUbicacion(); else mostrarUbicacion(); // la primera vez, recién después del nombre
   setInterval(function () { if (document.visibilityState === 'visible') { refrescarUbicacion(); mostrarUbicacion(); } }, UBICACION_REFRESCAR_MS);
@@ -2258,7 +2266,7 @@
       subiendo: subiendo, avisando: avisando, noEntregado: modoNoEntregado(), inicioVisita: inicioVisita, ubicacionVisita: ubicacionVisita }; },
     subirCola: subirCola, avisoSamsung: mostrarAvisoSamsung, avisar: avisarALaOficina,
     listaCC: function () { return listaCC; }, buscarClientes: buscarClientes, clienteElegido: function () { return clienteElegido; },
-    viaje: function () { return viaje; }, siguienteParada: siguienteParada,
+    direcciones: direccionesCargadas,
     cola: function () { return usarCola('readonly', function (st) { return st.getAll(); }); } };
 })();
 </script>
