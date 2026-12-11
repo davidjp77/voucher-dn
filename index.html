@@ -55,6 +55,12 @@
     despliegan las 184, de la más usada a la menos, y al escribir ("San") quedan las que coinciden. Sin "La Matanza": sus
     localidades (Ramos Mejía, San Justo, González Catán...). Si no está, va como la escribió. Y abajo de todo,
     "🔄 Actualizar la app": busca la versión publicada y, si es otra, la guarda en el teléfono y vuelve a abrir la app.
+  - 2.4 (11/12/2026, pedido de David: "lo importante es que lo que se adjunte se vea", pero que siga liviano): cada foto
+    va además APARTE, al lado del voucher, en el mismo envío por WhatsApp (la misma foto que ya guardaba la app: 1280 por
+    el lado largo; suma unos 100 a 150 KB por foto). Dentro del voucher una foto parada quedaba de unos 400 píxeles de
+    ancho y la letra de un remito no se leía; aparte se ve entera. El voucher no cambia ni pesa más. Si el teléfono no
+    deja compartir varias imágenes juntas, va solo el voucher, como antes. La copia para la oficina lleva también las
+    fotos: el programa de Google 1.7 las guarda en Drive al lado del voucher (el 1.6.1 las ignora y guarda solo el voucher).
 -->
 <style>
   :root {
@@ -417,7 +423,7 @@
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
   <button id="botonActualizar" class="boton" type="button">🔄 Actualizar la app</button>
-  <p class="chico" style="text-align:center">Voucher DN 2.3</p>
+  <p class="chico" style="text-align:center">Voucher DN 2.4</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -434,11 +440,11 @@
 <!-- 2.2: lo nuevo de esta versión (sale una vez) y el instructivo -->
 <div id="capaNovedades" class="capa oculto" role="dialog" aria-modal="true" aria-labelledby="novedadesTitulo">
   <div class="tarjeta guia">
-    <p id="novedadesTitulo"><b>📲 Lo nuevo de la app (2.3)</b></p>
+    <p id="novedadesTitulo"><b>📲 Lo nuevo de la app (2.4)</b></p>
     <ul>
-      <li><b>📍 Varias direcciones:</b> escribí la primera y tocá «➕ Otra dirección». Va todo en UN voucher, con una sola firma.</li>
-      <li><b>🏙️ CABA o GBA:</b> abajo de cada dirección ya está marcado CABA. Si es provincia, tocá GBA y la localidad, o buscala escribiendo.</li>
-      <li><b>✍️ Si en una dirección te firman,</b> hacé ahí un voucher nuevo, como siempre.</li>
+      <li><b>📷 Las fotos ahora van también aparte,</b> al lado del voucher: se ven grandes y se leen bien.</li>
+      <li><b>🔎 Sacalas de cerca,</b> con luz y sin mover el teléfono: que se lean la firma, la aclaración y el número del remito.</li>
+      <li><b>📤 Se mandan igual que siempre:</b> en WhatsApp salen el voucher y las fotos juntos.</li>
       <li><b>🔄 Abajo de todo:</b> «Actualizar la app».</li>
     </ul>
     <button id="botonEntendido" class="grande" type="button" disabled>Leelo… (6)</button>
@@ -454,6 +460,7 @@
       <li><b>Más direcciones:</b> «➕ Otra dirección», una debajo de la otra.</li>
       <li><b>Firma:</b> tocá el recuadro y que firme. Si solo dejás, no hace falta.</li>
       <li><b>Extras:</b> Vuelta, Demora o Valores, solo si hubo.</li>
+      <li><b>Fotos:</b> de cerca y con luz (hasta 3). Van en el voucher y también aparte.</li>
       <li><b>No se pudo entregar:</b> marcalo, elegí el motivo y sacale foto al lugar.</li>
       <li><b>Mandar:</b> tocá el botón 📤 de abajo y mandalo por WhatsApp.</li>
       <li><b>Sin señal:</b> hacelo igual. Sale cuando vuelve la señal.</li>
@@ -554,7 +561,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.3';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.4';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -1719,7 +1726,7 @@
   // Pedido de David (11/12/2026): «notificación automática de que se actualizó… y que tenga que leer todo antes de
   // cerrarlo… y un botón de instructivo… simple: los cadetes lo van a mirar 30 segundos». Lo nuevo sale una vez por
   // versión (si ya hay un cadete puesto); "Entendido" se puede tocar recién a los 6 segundos.
-  var CLAVE_NOVEDADES = 'vdn_novedades', NOVEDADES = '2.3', NOVEDADES_SEGUNDOS = 6;
+  var CLAVE_NOVEDADES = 'vdn_novedades', NOVEDADES = '2.4', NOVEDADES_SEGUNDOS = 6;
   var relojNovedades = null;
   function mostrarNovedades() {
     var b = $('botonEntendido'), desde = Date.now();
@@ -2098,6 +2105,30 @@
     return t;
   }
 
+  // 2.4: una foto guardada como texto ("data:image/jpeg;base64,…"): lo que va después de la coma, o '' si no es una JPEG.
+  function fotoEnTexto(src) {
+    var m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(src || ''));
+    return m ? m[1] : '';
+  }
+  // Las fotos del voucher como archivos, para compartirlas aparte: "voucher-DN-…-foto-1.jpg". La que no se pueda leer, no va.
+  function fotosAparte(v) {
+    var lista = [];
+    fotosDe(v).slice(0, MAX_FOTOS).forEach(function (src, i) {
+      try {
+        var b64 = fotoEnTexto(src);
+        if (!b64) return;
+        var bin = atob(b64), bytes = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+        lista.push(new File([bytes], 'voucher-' + v.id + '-foto-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
+      } catch (e) { /* esa no va */ }
+    });
+    return lista;
+  }
+  // Las fotos para la copia de la oficina (como texto, sin "data:…,"): el programa de Google 1.7 las guarda al lado del voucher.
+  function fotosParaLaOficina(v) {
+    return fotosDe(v).slice(0, MAX_FOTOS).map(fotoEnTexto).filter(Boolean);
+  }
+
   // Manda la imagen por WhatsApp (en Android abre "Compartir" y se elige WhatsApp).
   function compartir(datos, alSalirTarde) {
     var compartiendo = navigator.share(datos).then(function () { return 'compartido'; })
@@ -2129,8 +2160,18 @@
       v._blob = blob; // la misma imagen va después a la oficina (no se guarda en la lista)
       var nombre = 'voucher-' + v.id + '.jpg', archivo = null;
       try { archivo = new File([blob], nombre, { type: 'image/jpeg' }); } catch (e) { archivo = null; }
-      // en el iPhone, WhatsApp descarta la imagen si va con texto: ahí va solo la imagen (ya trae todos los datos)
-      var datos = !archivo ? null : esIphone ? { files: [archivo] } : { files: [archivo], title: 'Voucher ' + v.id, text: textoResumen(v) };
+      // en el iPhone, WhatsApp descarta la imagen si va con texto: ahí van solo las imágenes (el voucher ya trae todos los datos)
+      var armarDatos = function (archivos) {
+        return esIphone ? { files: archivos } : { files: archivos, title: 'Voucher ' + v.id, text: textoResumen(v) };
+      };
+      var datos = !archivo ? null : armarDatos([archivo]);
+      // 2.4: las fotos van también aparte, después del voucher (adentro quedan chicas y la letra de un remito no se lee).
+      // Si el teléfono no deja compartir varias imágenes juntas, va solo el voucher, como antes.
+      var aparte = archivo ? fotosAparte(v) : [];
+      if (aparte.length && navigator.canShare) {
+        var conFotos = armarDatos([archivo].concat(aparte));
+        try { if (navigator.canShare(conFotos)) datos = conFotos; } catch (e) { /* va solo el voucher */ }
+      }
       // "Compartir" tardó más de 2 minutos pero salió: lo mismo que al salir bien
       var alSalirTarde = function () {
         marcarEnviado(v.id); encolarCopia(v);
@@ -2261,10 +2302,11 @@
   // Si no se pudo guardar, el voucher queda marcado "falta" y subirCola lo vuelve a armar y lo encola solo.
   function encolarCopia(v) {
     if (!URL_OFICINA || !v._blob || v.copia === 'subido' || encolando[v.id]) return;
-    var id = v.id, datos = datosParaLaOficina(v);
+    var id = v.id, datos = datosParaLaOficina(v), fotosOf = fotosParaLaOficina(v);
     encolando[id] = true;
     blobATexto(v._blob).then(function (jpg) {
       var item = { id: id, datos: datos, jpg: jpg, intentos: 0, proximo: 0, agregado: Date.now() };
+      if (fotosOf.length) item.fotos = fotosOf; // 2.4: también aparte
       return usarCola('readwrite', function (st) {
         var r = st.count(id);
         r.onsuccess = function () { if (!r.result) st.put(item); };
@@ -2306,7 +2348,9 @@
       var corte = window.AbortController ? new AbortController() : null;
       var reloj = setTimeout(function () { if (corte) corte.abort(); }, 90000);
       // como texto simple (sin encabezados propios): así el navegador lo manda directo a Google
-      return fetch(URL_OFICINA, { method: 'POST', body: JSON.stringify({ k: codigo, v: item.datos, jpg: jpg }), signal: corte ? corte.signal : undefined })
+      var cuerpo = { k: codigo, v: item.datos, jpg: jpg };
+      if (Array.isArray(item.fotos) && item.fotos.length) cuerpo.fotos = item.fotos; // 2.4 (un programa anterior a la 1.7 las ignora)
+      return fetch(URL_OFICINA, { method: 'POST', body: JSON.stringify(cuerpo), signal: corte ? corte.signal : undefined })
         .then(function (r) { return r.json(); })
         .then(function (resp) {
           clearTimeout(reloj);
