@@ -50,6 +50,11 @@
     También en la 2.2: la primera vez que se abre, una tarjeta con lo nuevo (3 renglones; "Entendido" se puede tocar
     recién a los 6 segundos, así se lee) y, arriba de todo, "❓ Cómo se usa la app": el instructivo, en 8 renglones.
     Así no hace falta mandarles un mensaje a los cadetes con cada versión.
+  - 2.3 (11/12/2026, pedido de David): las localidades salen de los viajes de verdad (planillas "Viaje <mes>" de enero de
+    2025 a diciembre de 2026). Con GBA, las 12 más usadas son botones; abajo, "🔎 Buscar otra localidad": al tocarlo se
+    despliegan las 184, de la más usada a la menos, y al escribir ("San") quedan las que coinciden. Sin "La Matanza": sus
+    localidades (Ramos Mejía, San Justo, González Catán...). Si no está, va como la escribió. Y abajo de todo,
+    "🔄 Actualizar la app": busca la versión publicada y, si es otra, la guarda en el teléfono y vuelve a abrir la app.
 -->
 <style>
   :root {
@@ -239,7 +244,14 @@
   .loc { border: 1px solid var(--borde); background: #fff; color: var(--texto); border-radius: 10px; padding: 0 10px;
     font-size: 15px; min-height: 44px; }
   .loc.si { border-color: var(--ok); background: #eaf6ee; color: #145c2a; font-weight: 700; }
-  .zona input.locOtra { flex: 0 0 100%; width: 100%; }
+  .zona input.buscaLoc { flex: 0 0 100%; width: 100%; }
+  .resLoc { flex: 0 0 100%; max-height: 236px; overflow-y: auto; border: 1px solid var(--borde); border-radius: 12px;
+    background: #fff; -webkit-overflow-scrolling: touch; }
+  .resLoc button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #eee; background: none;
+    color: var(--texto); padding: 10px 12px; font-size: 16px; min-height: 44px; }
+  .resLoc button small { color: var(--gris); margin-left: 8px; font-size: 13px; }
+  .resLoc p { margin: 0; padding: 10px 12px; color: var(--gris); font-size: 15px; }
+  #botonActualizar { width: 100%; margin-top: 4px; }
   .otraDir .quitarDir { flex: 0 0 48px; min-height: 48px; padding: 0; border: 1px solid var(--borde); border-radius: 12px;
     background: #fff; color: var(--error); font-size: 20px; font-weight: 700; }
   #botonOtraDireccion { margin-top: 8px; font-weight: 700; }
@@ -404,7 +416,8 @@
     <p id="estadoOficina" class="chico oculto"></p>
     <div id="listaHistorial"><p class="vacio">Todavía no hay vouchers.</p></div>
   </section>
-  <p class="chico" style="text-align:center">Voucher DN 2.2</p>
+  <button id="botonActualizar" class="boton" type="button">🔄 Actualizar la app</button>
+  <p class="chico" style="text-align:center">Voucher DN 2.3</p>
 </main>
 
 <!-- si el teléfono tardó en armar la imagen, pide un toque más para abrir WhatsApp -->
@@ -421,11 +434,12 @@
 <!-- 2.2: lo nuevo de esta versión (sale una vez) y el instructivo -->
 <div id="capaNovedades" class="capa oculto" role="dialog" aria-modal="true" aria-labelledby="novedadesTitulo">
   <div class="tarjeta guia">
-    <p id="novedadesTitulo"><b>📲 Lo nuevo de la app (2.2)</b></p>
+    <p id="novedadesTitulo"><b>📲 Lo nuevo de la app (2.3)</b></p>
     <ul>
       <li><b>📍 Varias direcciones:</b> escribí la primera y tocá «➕ Otra dirección». Va todo en UN voucher, con una sola firma.</li>
-      <li><b>🏙️ CABA o GBA:</b> abajo de cada dirección ya está marcado CABA. Si es provincia, tocá GBA y la localidad.</li>
+      <li><b>🏙️ CABA o GBA:</b> abajo de cada dirección ya está marcado CABA. Si es provincia, tocá GBA y la localidad, o buscala escribiendo.</li>
       <li><b>✍️ Si en una dirección te firman,</b> hacé ahí un voucher nuevo, como siempre.</li>
+      <li><b>🔄 Abajo de todo:</b> «Actualizar la app».</li>
     </ul>
     <button id="botonEntendido" class="grande" type="button" disabled>Leelo… (6)</button>
     <button id="novedadesGuia" class="enlace" type="button">❓ Ver cómo se usa toda la app</button>
@@ -436,13 +450,14 @@
     <p id="guiaTitulo"><b>❓ Cómo se usa la app</b></p>
     <ol>
       <li><b>Cliente:</b> escribí 2 o 3 letras y tocá el cliente de la lista.</li>
-      <li><b>Dirección:</b> escribila. Abajo: CABA (ya marcado) o GBA y la localidad.</li>
+      <li><b>Dirección:</b> escribila. Abajo: CABA (ya marcado) o GBA y tocá o buscá la localidad.</li>
       <li><b>Más direcciones:</b> «➕ Otra dirección», una debajo de la otra.</li>
       <li><b>Firma:</b> tocá el recuadro y que firme. Si solo dejás, no hace falta.</li>
       <li><b>Extras:</b> Vuelta, Demora o Valores, solo si hubo.</li>
       <li><b>No se pudo entregar:</b> marcalo, elegí el motivo y sacale foto al lugar.</li>
       <li><b>Mandar:</b> tocá el botón 📤 de abajo y mandalo por WhatsApp.</li>
       <li><b>Sin señal:</b> hacelo igual. Sale cuando vuelve la señal.</li>
+      <li><b>Actualizar:</b> abajo de todo, «🔄 Actualizar la app».</li>
     </ol>
     <button id="botonCerrarGuia" class="grande" type="button">Cerrar</button>
   </div>
@@ -539,7 +554,7 @@
   // ------------------------------------------------------------ copia a la oficina: configuración
   // La dirección del programa de Google que recibe la copia (termina en /exec). Vacía: no se manda copia a la oficina.
   var URL_OFICINA = 'https://script.google.com/macros/s/AKfycbyn9m6uRdBLQLclUknSbZZNCb5x0mrF3EGkVsvx9IGLqBFHAsAKahZYAcqqoWFT1FZh/exec';
-  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.2';
+  var CLAVE_CODIGO = 'vdn_codigo', CLAVE_MALO = 'vdn_codigo_malo', VERSION_APP = '2.3';
   // El código del cadete, como lo escriba o lo pegue ("k7p2 9qxa m4rt", "K7P29QXAM4RT" o el link entero) → "K7P2-9QXA-M4RT".
   function limpiarCodigo(t) {
     t = String(t || '').toUpperCase();
@@ -1434,26 +1449,98 @@
     var inp = agregarDireccion(''); pintarMasDirecciones(); guardarBorrador(); mostrarOtro(); inp.focus();
   });
 
-  // ------------------------------------------------------------ 2.2: CABA o GBA
+  // ------------------------------------------------------------ 2.2 y 2.3: CABA o GBA
   // Pedido de David (11/12/2026): «que siempre sea como principal CABA, porque generalmente el 70 u 80 % de los viajes
   // es dentro de CABA… y también siempre consultarle si es GBA… algo simple, rápido de leer». Debajo de cada dirección
-  // (cuando tiene algo escrito): [CABA] [GBA], con CABA marcado. Con GBA salen las localidades de siempre y "Otra".
-  // Al mandar se le suma a la dirección: "Paraguay 1500, CABA", "Mitre 508, Morón (GBA)" o "Mitre 508, GBA".
-  var LOCALIDADES = ['Avellaneda', 'Lanús', 'Quilmes', 'Lomas de Zamora', 'Vicente López', 'San Isidro', 'San Martín',
-                     'Tres de Febrero', 'Morón', 'La Matanza', 'San Miguel'];
-  // Para reconocer la que el cadete ya escribió después del número (sin tildes ni mayúsculas). Lo que va después de
-  // "esq." o "entre" no cuenta ("Lavalle 300 esq. San Martín" es CABA).
+  // (cuando tiene algo escrito): [CABA] [GBA], con CABA marcado. Al mandar se le suma a la dirección: "Paraguay 1500,
+  // CABA", "Mitre 508, Caseros (GBA)" o "Mitre 508, GBA".
+  // 2.3 (David, 11/12): «una lista desplegable de localidades… lo más frecuente primero… con un buscador: cuando pongo
+  // "San" que aparezca San Justo, San Isidro». La lista sale de los viajes de verdad (planillas "Viaje <mes>" de enero de
+  // 2025 a diciembre de 2026: 3125 viajes con la localidad escrita después del número), de la más usada a la menos;
+  // al final, las que no tuvieron viajes. Sin "La Matanza" (David): van sus localidades. [nombre, partido]
+  var LOCALIDADES = [
+    ["Vicente López", "Vicente López"], ["Martínez", "San Isidro"], ["Caseros", "Tres de Febrero"],
+    ["Villa Ballester", "San Martín"], ["Ramos Mejía", "La Matanza"], ["San Martín", "San Martín"],
+    ["Avellaneda", "Avellaneda"], ["Munro", "Vicente López"], ["San Isidro", "San Isidro"],
+    ["Villa Martelli", "Vicente López"], ["Villa Lynch", "San Martín"], ["Lanús", "Lanús"],
+    ["Olivos", "Vicente López"], ["Tortuguitas", "Malvinas Argentinas"], ["La Plata", "La Plata"],
+    ["Troncos del Talar", "Tigre"], ["Quilmes", "Quilmes"], ["Florida", "Vicente López"], ["Tigre", "Tigre"],
+    ["San Fernando", "San Fernando"], ["Bernal", "Quilmes"], ["Ciudadela", "Tres de Febrero"],
+    ["Beccar", "San Isidro"], ["Sarandí", "Avellaneda"], ["Lomas del Mirador", "La Matanza"],
+    ["Dock Sud", "Avellaneda"], ["Hurlingham", "Hurlingham"], ["Florencio Varela", "Florencio Varela"],
+    ["Villa Adelina", "San Isidro"], ["Ituzaingó", "Ituzaingó"], ["San Justo", "La Matanza"],
+    ["Victoria", "San Fernando"], ["Don Bosco", "Quilmes"], ["Morón", "Morón"], ["Libertad", "Merlo"],
+    ["Pilar", "Pilar"], ["Temperley", "Lomas de Zamora"], ["Lomas de Zamora", "Lomas de Zamora"],
+    ["San Andrés", "San Martín"], ["Wilde", "Avellaneda"], ["Banfield", "Lomas de Zamora"],
+    ["General Pacheco", "Tigre"], ["El Talar", "Tigre"], ["Escobar", "Escobar"], ["Nordelta", "Tigre"],
+    ["Sáenz Peña", "Tres de Febrero"], ["Villa Maipú", "San Martín"], ["José Mármol", "Almirante Brown"],
+    ["Monte Grande", "Esteban Echeverría"], ["La Tablada", "La Matanza"], ["Boulogne", "San Isidro"],
+    ["Don Torcuato", "Tigre"], ["Villa Bosch", "Tres de Febrero"], ["Haedo", "Morón"],
+    ["Remedios de Escalada", "Lanús"], ["Adrogué", "Almirante Brown"], ["Grand Bourg", "Malvinas Argentinas"],
+    ["Berazategui", "Berazategui"], ["Billinghurst", "San Martín"], ["Carapachay", "Vicente López"],
+    ["Castelar", "Morón"], ["El Palomar", "Morón"], ["José C. Paz", "José C. Paz"], ["Villa Madero", "La Matanza"],
+    ["Ezeiza", "Ezeiza"], ["Gerli", "Lanús"], ["La Lucila", "Vicente López"], ["Luján", ""],
+    ["San Miguel", "San Miguel"], ["Tapiales", "La Matanza"], ["Ensenada", ""], ["Ingeniero Maschwitz", "Escobar"],
+    ["Santos Lugares", "Tres de Febrero"], ["Villa Libertad", "San Martín"], ["Benavídez", "Tigre"],
+    ["Burzaco", "Almirante Brown"], ["Canning", "Ezeiza"], ["Acassuso", "San Isidro"], ["Merlo", "Merlo"],
+    ["Valentín Alsina", "Lanús"], ["Villa de Mayo", "Malvinas Argentinas"], ["José León Suárez", "San Martín"],
+    ["Martín Coronado", "Tres de Febrero"], ["Ranelagh", "Berazategui"], ["Villa Tesei", "Hurlingham"],
+    ["Ciudad Evita", "La Matanza"], ["Florida Oeste", "Vicente López"], ["Francisco Álvarez", "Moreno"],
+    ["Garín", "Escobar"], ["Llavallol", "Lomas de Zamora"], ["Rincón de Milberg", "Tigre"],
+    ["San Antonio de Padua", "Merlo"], ["Zeballos", "Florencio Varela"], ["Bella Vista", "San Miguel"],
+    ["Brandsen", ""], ["Campana", ""], ["Claypole", "Almirante Brown"], ["Del Viso", "Pilar"],
+    ["Ezpeleta", "Quilmes"], ["Fátima", "Pilar"], ["Luis Guillón", "Esteban Echeverría"], ["Marcos Paz", ""],
+    ["Monte Chingolo", "Lanús"], ["Muñiz", "San Miguel"], ["Piñeyro", "Avellaneda"], ["Villa Celina", "La Matanza"],
+    ["Villa Domínico", "Avellaneda"], ["Villa Luzuriaga", "La Matanza"], ["Villa Sarmiento", "Morón"],
+    ["Virrey del Pino", "La Matanza"], ["Zárate", ""], ["Ciudad Jardín", "Tres de Febrero"],
+    ["General Rodríguez", ""], ["Isidro Casanova", "La Matanza"], ["José Ingenieros", "Tres de Febrero"],
+    ["Loma Hermosa", "Tres de Febrero"], ["Mariano Acosta", "Merlo"], ["Pablo Nogués", "Malvinas Argentinas"],
+    ["Paso del Rey", "Moreno"], ["Presidente Derqui", "Pilar"], ["Rafael Calzada", "Almirante Brown"],
+    ["Ricardo Rojas", "Tigre"], ["San Francisco Solano", "Quilmes"], ["Tristán Suárez", "Ezeiza"],
+    ["Villa Rosa", "Pilar"], ["Aldo Bonzi", "La Matanza"], ["Berisso", ""], ["Cañuelas", ""],
+    ["Carlos Spegazzini", "Ezeiza"], ["City Bell", "La Plata"], ["Crucecita", "Avellaneda"], ["Cuartel V", "Moreno"],
+    ["Glew", "Almirante Brown"], ["Gregorio de Laferrere", "La Matanza"], ["Hudson", "Berazategui"],
+    ["La Reja", "Moreno"], ["Longchamps", "Almirante Brown"], ["Los Polvorines", "Malvinas Argentinas"],
+    ["Malaver", "San Martín"], ["Manuel Alberti", "Pilar"], ["Manzanares", "Pilar"], ["Mercedes", ""],
+    ["Ministro Rivadavia", "Almirante Brown"], ["Plátanos", "Berazategui"], ["Pontevedra", "Merlo"],
+    ["Rafael Castillo", "La Matanza"], ["Trujui", "Moreno"], ["Turdera", "Lomas de Zamora"],
+    ["Villa Raffo", "Tres de Febrero"], ["Villa Udaondo", "Ituzaingó"], ["Virreyes", "San Fernando"],
+    ["20 de Junio", "La Matanza"], ["9 de Abril", "Esteban Echeverría"], ["Bosques", "Florencio Varela"],
+    ["Capilla del Señor", ""], ["Chilavert", "San Martín"], ["Churruca", "Tres de Febrero"],
+    ["El Jagüel", "Esteban Echeverría"], ["Exaltación de la Cruz", ""], ["Gonnet", "La Plata"],
+    ["González Catán", "La Matanza"], ["Guernica", ""], ["Ingeniero Budge", "Lomas de Zamora"],
+    ["La Unión", "Ezeiza"], ["Lomas del Palomar", "Tres de Febrero"], ["Los Hornos", "La Plata"],
+    ["Matheu", "Escobar"], ["Moreno", "Moreno"], ["Once de Septiembre", "Tres de Febrero"],
+    ["Pablo Podestá", "Tres de Febrero"], ["Parque San Martín", "Merlo"], ["Ringuelet", "La Plata"],
+    ["San Vicente", ""], ["Sourdeaux", "Malvinas Argentinas"], ["Sourigues", "Berazategui"], ["Tolosa", "La Plata"],
+    ["Villa Astolfi", "Pilar"], ["Villa Caraza", "Lanús"], ["Villa Centenario", "Lomas de Zamora"],
+    ["Villa Elisa", "La Plata"], ["Villa Elvira", "La Plata"], ["Villa Fiorito", "Lomas de Zamora"],
+    ["Villa Zagala", "San Martín"], ["William Morris", "Hurlingham"]
+  ];
+  var FRECUENTES = 12; // las 12 primeras van como botones; todas, con "Buscar otra localidad"
+  // otras formas de escribirlas (sin tildes ni mayúsculas)
+  var ALIAS_LOC = { 'vte lopez': 'Vicente López', 'martelli': 'Villa Martelli', 'palomar': 'El Palomar', 'varela': 'Florencio Varela', 'solano': 'San Francisco Solano', 'pacheco': 'General Pacheco', 'maschwitz': 'Ingeniero Maschwitz', 'lavallol': 'Llavallol', 'derqui': 'Presidente Derqui', 'laferrere': 'Gregorio de Laferrere', 'padua': 'San Antonio de Padua', 'jose c paz': 'José C. Paz', 'gral san martin': 'San Martín', 'general san martin': 'San Martín', 'belen de escobar': 'Escobar', 'manuel b gonnet': 'Gonnet' };
+  // Para reconocer la que el cadete ya escribió después del número. Lo que va después de "esq." o "entre" no cuenta
+  // ("Lavalle 300 esq. San Martín" es CABA). Estas no se reconocen solas: son también calles de CABA u otras cosas.
+  var NO_RECONOCER = ['moreno', 'libertad', 'victoria', 'fatima', 'don bosco', 'la union', 'bosques', 'hudson', 'mercedes'];
   var ESCRITA_CABA = ['caba', 'capital', 'capital federal', 'c a b a', 'cdad autonoma', 'ciudad autonoma'];
-  var ESCRITA_GBA = ['gba', 'provincia', 'pcia', 'bs as', 'buenos aires', 'pba', 'villa lynch', 'olivos', 'florida',
-    'munro', 'villa martelli', 'martelli', 'ciudadela', 'el palomar', 'palomar', 'caseros', 'ramos mejia', 'haedo',
-    'castelar', 'ituzaingo', 'san justo', 'banfield', 'temperley', 'lomas', 'bernal', 'wilde', 'sarandi', 'martinez',
-    'acassuso', 'beccar', 'boulogne', 'tigre', 'pilar', 'escobar', 'merlo', 'hurlingham', 'jose c paz',
-    'malvinas argentinas', 'ezeiza', 'monte grande', 'esteban echeverria', 'berazategui', 'florencio varela', 'la plata',
-    'gerli', 'valentin alsina', 'remedios de escalada', 'villa ballester', 'san fernando', 'don torcuato', 'bella vista',
-    'villa adelina', 'carapachay', 'la lucila', 'vte lopez', 'villa dominico', 'lomas del mirador', 'tapiales',
-    'villa luzuriaga', 'isidro casanova', 'gonzalez catan', 'villa bosch', 'santos lugares', 'saenz pena',
-    'jose leon suarez', 'billinghurst', 'villa maipu', 'lanus', 'avellaneda', 'quilmes'];
+  var ESCRITA_GBA = ['gba', 'provincia', 'pcia', 'bs as', 'buenos aires', 'pba', 'la matanza', 'tres de febrero', '3 de febrero',
+    'almirante brown', 'malvinas argentinas', 'esteban echeverria', 'lomas'];
   function sinTildes(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  var LOC_N = LOCALIDADES.map(function (l) { return [sinTildes(l[0]), sinTildes(l[1])]; });
+  // [nombre sin tildes, nombre]: de la más larga a la más corta ("Villa Lynch" gana a "San Martín")
+  var RECONOCIBLES = LOCALIDADES.map(function (l, k) { return [LOC_N[k][0], l[0]]; })
+    .filter(function (x) { return NO_RECONOCER.indexOf(x[0]) < 0; })
+    .concat(Object.keys(ALIAS_LOC).map(function (k) { return [k, ALIAS_LOC[k]]; }))
+    .sort(function (a, b) { return b[0].length - a[0].length; });
+  // si lo que escribió es una de la lista (o una forma de escribirla), con sus tildes; si no, null
+  function nombreExacto(t) {
+    var n = sinTildes(t);
+    if (!n) return null;
+    if (ALIAS_LOC.hasOwnProperty(n)) return ALIAS_LOC[n];
+    for (var k = 0; k < LOC_N.length; k++) if (LOC_N[k][0] === n) return LOCALIDADES[k][0];
+    return null;
+  }
   // La zona que ya escribió el cadete después del primer número: { zona: 'caba' | 'gba', loc }, o null.
   function zonaEscrita(texto) {
     var m = /\d+/.exec(String(texto || ''));
@@ -1462,12 +1549,24 @@
     resto = resto.split(/ (?:esq|esquina|entre) /)[0] + ' ';
     function hay(p) { return resto.indexOf(' ' + p + ' ') >= 0; }
     if (ESCRITA_CABA.some(hay)) return { zona: 'caba', loc: '' };
-    var loc = LOCALIDADES.filter(function (l) { return hay(sinTildes(l)); })[0];
-    if (loc) return { zona: 'gba', loc: loc };
+    var r = RECONOCIBLES.filter(function (x) { return hay(x[0]); })[0];
+    if (r) return { zona: 'gba', loc: r[1] };
     if (ESCRITA_GBA.some(hay)) return { zona: 'gba', loc: '' };
     return null;
   }
-  // lo que eligió el cadete en esa dirección: zona 'auto' (no tocó nada), 'caba' o 'gba'; loc: la localidad; otra: si es "Otra"
+  // las que coinciden con lo que escribe ("san" → San Martín, San Isidro…; "matanza" → las de La Matanza), en orden
+  function buscarLocalidades(q) {
+    q = ' ' + sinTildes(q);
+    if (q === ' ') return LOCALIDADES;
+    var porNombre = [], porPartido = [];
+    LOCALIDADES.forEach(function (l, k) {
+      if ((' ' + LOC_N[k][0]).indexOf(q) >= 0) porNombre.push(l);
+      else if (LOC_N[k][1] && (' ' + LOC_N[k][1]).indexOf(q) >= 0) porPartido.push(l);
+    });
+    return porNombre.concat(porPartido);
+  }
+  // lo que eligió el cadete en esa dirección: zona 'auto' (no tocó nada), 'caba' o 'gba'; loc: la localidad;
+  // otra: si la está escribiendo en el buscador (no la tocó de la lista)
   function estadoZona(inp) { return inp._zona || (inp._zona = { zona: 'auto', loc: '', otra: false }); }
   // la zona que vale: la que eligió; si no eligió, la que escribió; si tampoco, CABA
   function zonaDe(inp) {
@@ -1490,28 +1589,87 @@
     }
     var caba = boton('zb', 'CABA'), gba = boton('zb', 'GBA'), locs = document.createElement('div');
     locs.className = 'locs oculto';
-    LOCALIDADES.concat(['Otra']).forEach(function (l) { var b = boton('loc', l); b.setAttribute('data-loc', l); locs.appendChild(b); });
-    var otra = document.createElement('input'); otra.type = 'text'; otra.className = 'locOtra oculto'; otra.maxLength = 60;
-    otra.placeholder = 'Escribí la localidad'; otra.setAttribute('enterkeyhint', 'next'); otra.setAttribute('aria-label', 'Otra localidad');
-    caja.appendChild(caba); caja.appendChild(gba); caja.appendChild(locs); caja.appendChild(otra);
+    LOCALIDADES.slice(0, FRECUENTES).forEach(function (l) { var b = boton('loc', l[0]); b.setAttribute('data-loc', l[0]); locs.appendChild(b); });
+    locs.appendChild(boton('loc extra oculto', '')); // la elegida en el buscador, si no es uno de los botones
+    var busca = document.createElement('input'); busca.type = 'text'; busca.className = 'buscaLoc oculto'; busca.maxLength = 60;
+    busca.placeholder = '🔎 Buscar otra localidad'; busca.setAttribute('enterkeyhint', 'done'); busca.setAttribute('aria-label', 'Buscar otra localidad');
+    busca.setAttribute('autocomplete', 'off');
+    var res = document.createElement('div'); res.className = 'resLoc oculto'; res.setAttribute('role', 'listbox');
+    caja.appendChild(caba); caja.appendChild(gba); caja.appendChild(locs); caja.appendChild(busca); caja.appendChild(res);
     inp._cajaZona = caja;
-    caba.addEventListener('click', function () { var z = estadoZona(inp); z.zona = 'caba'; z.loc = ''; z.otra = false; cambioZona(inp); });
+    caba.addEventListener('click', function () { var z = estadoZona(inp); z.zona = 'caba'; z.loc = ''; z.otra = false; cerrarBusqueda(inp); cambioZona(inp); });
     gba.addEventListener('click', function () {
       var z = estadoZona(inp), e = zonaEscrita(inp.value);
       if (z.zona !== 'gba') { z.zona = 'gba'; z.otra = false; z.loc = e && e.zona === 'gba' ? e.loc : ''; }
       cambioZona(inp);
     });
     locs.addEventListener('click', function (ev) {
-      var b = ev.target, l = b && b.getAttribute && b.getAttribute('data-loc');
-      if (!l) return;
-      var z = estadoZona(inp);
-      if (l === 'Otra' && z.otra) { z.otra = false; z.loc = ''; cambioZona(inp); return; } // tocarla otra vez vuelve a la lista
-      if (l === 'Otra') { z.otra = true; z.loc = otra.value.trim(); cambioZona(inp); otra.focus(); return; }
-      if (!z.otra && z.loc === l) z.loc = ''; else { z.loc = l; z.otra = false; } // tocarla otra vez la saca
+      var b = ev.target, z = estadoZona(inp);
+      if (!b || !b.classList || !b.classList.contains('loc')) return;
+      var l = b.getAttribute('data-loc');
+      if (b.classList.contains('extra') || (!z.otra && z.loc === l)) z.loc = ''; // tocar la elegida la saca
+      else z.loc = l;
+      z.otra = false;
       cambioZona(inp);
     });
-    otra.addEventListener('input', function () { var z = estadoZona(inp); z.otra = true; z.loc = otra.value.trim(); });
+    busca.addEventListener('focus', function () {
+      inp._abierta = true; mostrarResultados(inp); pintarZona(inp);
+      // que se vea la lista arriba del teclado
+      setTimeout(function () {
+        var r = busca.getBoundingClientRect();
+        if (document.activeElement === busca && r.top > 140) window.scrollBy(0, r.top - 90);
+      }, 350);
+    });
+    busca.addEventListener('input', function () {
+      var z = estadoZona(inp), t = busca.value.trim();
+      z.otra = !!t; z.loc = t ? (nombreExacto(t) || t) : '';
+      inp._abierta = true; mostrarResultados(inp); pintarZona(inp);
+    });
+    busca.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      var t = busca.value.trim(), l = t ? buscarLocalidades(t)[0] : null;
+      if (l) elegirLocalidad(inp, l[0]); else busca.blur();
+    });
+    busca.addEventListener('blur', function () {
+      setTimeout(function () {
+        if (document.activeElement === busca || !inp._abierta) return; // ya eligió de la lista (o ya se cerró)
+        var z = estadoZona(inp), exacta = z.otra && nombreExacto(z.loc);
+        if (exacta) { z.loc = exacta; z.otra = false; }
+        cerrarBusqueda(inp); cambioZona(inp);
+      }, 250);
+    });
+    res.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[data-loc]') : null;
+      if (b) elegirLocalidad(inp, b.getAttribute('data-loc'));
+    });
     if (donde) donde.appendChild(caja); else inp.parentNode.insertBefore(caja, inp.nextSibling);
+  }
+  function mostrarResultados(inp) {
+    var caja = inp._cajaZona, res = caja.querySelector('.resLoc'), lista = buscarLocalidades(caja.querySelector('.buscaLoc').value);
+    res.innerHTML = '';
+    lista.forEach(function (l) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-loc', l[0]); b.setAttribute('role', 'option');
+      b.appendChild(document.createTextNode(l[0]));
+      if (l[1] && l[1] !== l[0]) { var s = document.createElement('small'); s.textContent = l[1]; b.appendChild(s); }
+      res.appendChild(b);
+    });
+    if (!lista.length) { var p = document.createElement('p'); p.textContent = 'No está en la lista: va como la escribiste.'; res.appendChild(p); }
+    res.scrollTop = 0;
+    res.classList.remove('oculto');
+  }
+  function cerrarBusqueda(inp) {
+    inp._abierta = false;
+    var res = inp._cajaZona && inp._cajaZona.querySelector('.resLoc');
+    if (res) { res.classList.add('oculto'); res.innerHTML = ''; }
+  }
+  function elegirLocalidad(inp, nombre) {
+    var z = estadoZona(inp), busca = inp._cajaZona.querySelector('.buscaLoc');
+    z.zona = 'gba'; z.loc = nombre; z.otra = false;
+    busca.value = '';
+    cerrarBusqueda(inp);
+    if (document.activeElement === busca) busca.blur();
+    cambioZona(inp);
   }
   function cambioZona(inp) { pintarZona(inp); guardarBorrador(); mostrarOtro(); }
   function pintarZona(inp) {
@@ -1523,15 +1681,22 @@
     bs[0].classList.toggle('si', v.zona === 'caba'); bs[0].setAttribute('aria-pressed', v.zona === 'caba' ? 'true' : 'false');
     bs[1].classList.toggle('si', v.zona === 'gba'); bs[1].setAttribute('aria-pressed', v.zona === 'gba' ? 'true' : 'false');
     var conLocs = z.zona === 'gba';
-    caja.querySelector('.locs').classList.toggle('oculto', !conLocs);
-    var elegida = conLocs && (z.otra || !!z.loc); // ya eligió: queda solo esa a la vista (tocarla otra vez muestra todas)
-    Array.prototype.forEach.call(caja.querySelectorAll('.loc'), function (b) {
-      var l = b.getAttribute('data-loc'), si = conLocs && (z.otra ? l === 'Otra' : l === z.loc);
+    var elegida = conLocs && !!z.loc && !z.otra; // ya eligió: queda solo esa a la vista (tocarla otra vez muestra todas)
+    var buscando = conLocs && !elegida && (!!inp._abierta || (z.otra && !!z.loc)); // con el buscador abierto o escrito, sin botones
+    var locs = caja.querySelector('.locs'), esBoton = false;
+    locs.classList.toggle('oculto', !conLocs || buscando);
+    Array.prototype.forEach.call(locs.querySelectorAll('.loc[data-loc]'), function (b) {
+      var si = elegida && b.getAttribute('data-loc') === z.loc;
+      if (si) esBoton = true;
       b.classList.toggle('si', si); b.classList.toggle('oculto', elegida && !si);
     });
-    var otra = caja.querySelector('.locOtra');
-    otra.classList.toggle('oculto', !(conLocs && z.otra));
-    if (otra.value !== (z.otra ? z.loc : '') && document.activeElement !== otra) otra.value = z.otra ? z.loc : '';
+    var extra = locs.querySelector('.loc.extra');
+    extra.textContent = elegida && !esBoton ? z.loc : '';
+    extra.classList.toggle('si', elegida && !esBoton); extra.classList.toggle('oculto', !(elegida && !esBoton));
+    var busca = caja.querySelector('.buscaLoc');
+    busca.classList.toggle('oculto', !conLocs || elegida);
+    if (document.activeElement !== busca && busca.value !== (z.otra ? z.loc : '')) busca.value = z.otra ? z.loc : '';
+    if (!conLocs || elegida || !inp._abierta) cerrarBusqueda(inp);
   }
   function pintarZonas() { [campos.direccion].concat(camposOtras()).forEach(pintarZona); }
   // una zona guardada (borrador) o ninguna (como recién abierta)
@@ -1539,9 +1704,10 @@
     var z = estadoZona(inp);
     z.zona = g && (g.zona === 'caba' || g.zona === 'gba') ? g.zona : 'auto';
     z.loc = z.zona === 'gba' && g && typeof g.loc === 'string' ? g.loc.slice(0, 60) : '';
-    z.otra = z.zona === 'gba' && !!(g && g.otra);
-    var otra = inp._cajaZona && inp._cajaZona.querySelector('.locOtra');
-    if (otra) otra.value = z.otra ? z.loc : '';
+    z.otra = z.zona === 'gba' && !!(g && g.otra) && !!z.loc;
+    inp._abierta = false;
+    var busca = inp._cajaZona && inp._cajaZona.querySelector('.buscaLoc');
+    if (busca) busca.value = z.otra ? z.loc : '';
     pintarZona(inp);
   }
   function zonasParaGuardar() {
@@ -1553,7 +1719,7 @@
   // Pedido de David (11/12/2026): «notificación automática de que se actualizó… y que tenga que leer todo antes de
   // cerrarlo… y un botón de instructivo… simple: los cadetes lo van a mirar 30 segundos». Lo nuevo sale una vez por
   // versión (si ya hay un cadete puesto); "Entendido" se puede tocar recién a los 6 segundos.
-  var CLAVE_NOVEDADES = 'vdn_novedades', NOVEDADES = '2.2', NOVEDADES_SEGUNDOS = 6;
+  var CLAVE_NOVEDADES = 'vdn_novedades', NOVEDADES = '2.3', NOVEDADES_SEGUNDOS = 6;
   var relojNovedades = null;
   function mostrarNovedades() {
     var b = $('botonEntendido'), desde = Date.now();
@@ -1576,6 +1742,49 @@
   $('botonAyuda').addEventListener('click', mostrarGuia);
   $('novedadesGuia').addEventListener('click', mostrarGuia);
   $('botonCerrarGuia').addEventListener('click', function () { $('capaGuia').classList.add('oculto'); });
+
+  // ------------------------------------------------------------ 2.3: botón "Actualizar la app"
+  // Pedido de David (11/12/2026): «un botón para actualizar la aplicación… abajo de todo… a veces tarda». Busca en
+  // internet la versión publicada (con "?actualizar=…", así no sale de la copia del teléfono); si es otra, la deja
+  // guardada en el teléfono (la copia con la que sw.js abre la app, también sin señal) y vuelve a abrir la app. Lo que
+  // se estaba cargando queda (borrador) y los vouchers que faltan subir siguen en su cola.
+  function versionDe(texto) { var m = /VERSION_APP = '([^']*)'/.exec(texto); return m ? m[1] : ''; }
+  function cachesDeLaApp() {
+    if (!window.caches) return Promise.resolve([]);
+    return caches.keys().then(function (ks) { return ks.filter(function (k) { return k.indexOf('voucher-dn-') === 0; }); })
+      .catch(function () { return []; });
+  }
+  var actualizando = false;
+  function actualizarApp() {
+    var b = $('botonActualizar');
+    if (actualizando) return;
+    if (navigator.onLine === false) { aviso('📵 Sin señal: probá de nuevo cuando tengas señal.'); return; }
+    actualizando = true; b.disabled = true; b.textContent = '⏳ Buscando la versión nueva…';
+    function listo() { actualizando = false; b.disabled = false; b.textContent = '🔄 Actualizar la app'; }
+    var url = './?actualizar=' + Date.now(), texto = '';
+    fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('respuesta ' + r.status);
+      return r.text();
+    }).then(function (tx) {
+      texto = tx;
+      if (!versionDe(texto)) throw new Error('no dice la versión');
+      return cachesDeLaApp();
+    }).then(function (ks) {
+      // sw.js guardó también la copia con "?actualizar=…": se borra, así no se juntan
+      return Promise.all(ks.map(function (k) { return caches.open(k).then(function (c) { return c.delete(url); }); })).then(function () { return ks; });
+    }).then(function (ks) {
+      var v = versionDe(texto);
+      if (v === VERSION_APP) { aviso('✅ Ya tenés la última versión (' + v + ').'); listo(); return; }
+      return Promise.all(ks.map(function (k) {
+        return caches.open(k).then(function (c) { return c.put('./', new Response(texto, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); });
+      })).then(function () {
+        guardarBorrador();
+        aviso('⬇️ Actualizando a la ' + v + '…');
+        setTimeout(function () { location.reload(); }, 700);
+      });
+    }).catch(function () { aviso('No se pudo buscar la versión nueva. Probá de nuevo con señal.'); listo(); });
+  }
+  $('botonActualizar').addEventListener('click', actualizarApp);
 
   // ------------------------------------------------------------ borrador: lo que se está cargando
   // Se guarda mientras se completa. Si Android cierra la app (pasa a veces al abrir la cámara), al volver se recupera.
